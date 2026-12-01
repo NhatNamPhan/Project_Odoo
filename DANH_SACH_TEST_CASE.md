@@ -1,12 +1,12 @@
 # TEST CASE THỦ CÔNG — QUẢN LÝ ĐỒ ÁN TỐT NGHIỆP
 
-**Module:** `quanly_datn`, Odoo 18, source đối chiếu `18.0.1.3.0`.
+**Module:** `quanly_datn`, Odoo 18, source đối chiếu `18.0.1.12.0`.
 
 **Truy cập:** [http://localhost:8069/web/login?db=datn_db](http://localhost:8069/web/login?db=datn_db).
 
 **Mục đích:** checklist để người dùng tự test. Các ô `NOT RUN` chưa được xác nhận PASS. Không suy ra mọi chức năng đã đúng từ các bộ kiểm thử tự động trước đó.
 
-**Tổng cộng 106 mục:** 16 bước toàn luồng (mục 3), 79 ca chức năng/giao diện (mục 4), 6 tiêu chí cần xác minh thêm (mục 5), 5 ca API nâng cao (mục 6).
+**Tổng cộng 108 mục:** 16 bước toàn luồng (mục 3), 81 ca chức năng/giao diện (mục 4), 6 tiêu chí cần xác minh thêm (mục 5), 5 ca API nâng cao (mục 6).
 
 ## 1. Quy ước và tài khoản
 
@@ -18,17 +18,17 @@
 - Với ca phân quyền, trường/nút/bản ghi bị ẩn hoặc chỉ đọc là kết quả hợp lệ. Không cần vượt giao diện; các ca gọi API trái quyền được để riêng ở mục 6.
 - Dùng các hồ sơ trình duyệt khác nhau, hoặc đăng xuất rồi đăng nhập lại khi đổi vai trò. Hai tab thường cùng hồ sơ dùng chung phiên; nhiều cửa sổ ẩn danh cùng trình duyệt cũng có thể dùng chung phiên.
 
-Tài khoản dưới đây lấy từ tài liệu/script dữ liệu mẫu, chưa xác nhận lại mật khẩu ở lần viết tài liệu này. Nếu đã đổi mật khẩu, dùng mật khẩu hiện tại. Hồ sơ mới tạo có mật khẩu ngẫu nhiên; quản trị viên phải đặt mật khẩu trước khi giao cho người test.
+Tài khoản dưới đây lấy từ tài liệu/script dữ liệu mẫu. Nếu đã đổi mật khẩu, dùng mật khẩu hiện tại. Tài khoản sinh viên mới dùng mật khẩu tạm nếu database demo đã cấu hình; nếu chưa cấu hình, quản trị viên đặt lại mật khẩu trước khi bàn giao.
 
 | Ký hiệu | Vai trò trong bộ test | Tài khoản mẫu | Mật khẩu mẫu nếu chưa đổi |
 | --- | --- | --- | --- |
 | BCN | Quản lý đợt, phân công và khóa điểm | `admin@ute.udn.vn` | `admin` |
-| SV-A | Phan Hồ Nhật Nam | `nhatnam@sv.ute.udn.vn` | `123456` |
-| SV-B | Nguyễn Quang Huy | `quanghuy@sv.ute.udn.vn` | `123456` |
-| SV-C | Trần Thị Thu Hà; test từ chối đăng ký | `thuha@sv.ute.udn.vn` | `123456` |
-| GV-HD | ThS. Nguyễn Thị Hà Quyên; gán hướng dẫn cả hai đề tài test | `haquyen@ute.udn.vn` | `123456` |
-| HĐ-1 | PGS.TS. Lê Văn Bình; chủ tịch hội đồng test | `levanb@ute.udn.vn` | `123456` |
-| HĐ-2 | TS. Trần Văn An; thư ký hội đồng test, không hướng dẫn đề tài test | `tranvana@ute.udn.vn` | `123456` |
+| SV-A | Phan Hồ Nhật Nam | `22115053122323` | `123456` |
+| SV-B | Nguyễn Quang Huy | `22115053122301` | `123456` |
+| SV-C | Trần Thị Thu Hà; đối chứng không có trong danh sách đợt test | `22115053122302` | `123456` |
+| GV-HD | ThS. Nguyễn Thị Hà Quyên; gán hướng dẫn cả hai đề tài test | `GV01` | `123456` |
+| HĐ-1 | PGS.TS. Lê Văn Bình; chủ tịch hội đồng test | `GV03` | `123456` |
+| HĐ-2 | TS. Trần Văn An; thư ký hội đồng test, không hướng dẫn đề tài test | `GV02` | `123456` |
 
 ## 2. Chuẩn bị dữ liệu
 
@@ -40,9 +40,9 @@ Chọn hậu tố `LAN01`; chạy lại toàn bộ thì đổi thành `LAN02` đ
 | --- | --- | --- |
 | Đợt chính | `TEST_DATN_LAN01`, tên Đợt kiểm thử LAN01 | BCN tạo ở Đợt Đồ Án → Đợt làm đồ án; niên khóa `2026 - 2027`, học kỳ 1, trọng số `30/20/50`; giữ Chuẩn bị mở đợt. |
 | Đợt đối chứng | `TEST_KHAC_LAN01` | BCN tạo đợt khác để kiểm tra liên kết sai đợt. |
-| Đăng ký A/B/C | A, B, C đăng ký đợt chính | Sau khi mở đăng ký, BCN duyệt A/B, từ chối C. |
-| Đề tài A | `TEST_DT_A_LAN01`, tên Sản phẩm kiểm thử A | BCN gán đăng ký A đã duyệt, GVHD Hà Quyên. |
-| Đề tài B | `TEST_DT_B_LAN01`, tên Sản phẩm kiểm thử B | BCN gán đăng ký B đã duyệt, GVHD cũng là Hà Quyên. |
+| Danh sách học phần | Có A và B, C ngoài danh sách | BCN bấm Thêm sinh viên tham gia và chọn A/B khi đợt còn chuẩn bị. |
+| Đề tài A | `TEST_DT_A_LAN01`, tên Sản phẩm kiểm thử A | GVHD đề xuất, BCN duyệt, A chọn, BCN giao và gán GVHD Hà Quyên. |
+| Đề tài B | `TEST_DT_B_LAN01`, tên Sản phẩm kiểm thử B | B tự đề xuất, BCN duyệt, B chọn, BCN giao và gán GVHD Hà Quyên. |
 | Báo cáo 1 | Kiểm thử — Đợt 1, thứ tự `1` | BCN tạo ở Đề Tài & Tiến Độ → Cấu hình đợt báo cáo; thuộc đợt chính; hạn nộp ngày mai. |
 | Báo cáo 2 | Kiểm thử — Đợt 2, thứ tự `2` | Cùng đợt chính; hạn nộp hôm qua, có thể đánh dấu bản cuối. |
 | Báo cáo đối chứng | Kiểm thử — Đợt khác | Thuộc đợt đối chứng. |
@@ -56,10 +56,10 @@ Chọn hậu tố `LAN01`; chạy lại toàn bộ thì đổi thành `LAN02` đ
 
 | Bản ghi | Trạng thái đã quan sát | Lưu ý khi test |
 | --- | --- | --- |
-| `DATN_2026_HK2` | Đang thực hiện; 5 đăng ký đã duyệt | Không dùng để test đăng ký mới thành công. |
-| `DATN_2027_HK1` | Chuẩn bị mở đợt | Chỉ bấm Mở đăng ký nếu muốn mở thật; checklist dưới dùng đợt TEST riêng. |
-| `DT2026_01` | Chờ bảo vệ; 4 phiếu đã chấm; tổng `9,39`, Xuất sắc | Dùng đối chiếu kết quả mẫu, không sửa cho các ca lỗi. |
-| `DT2026_02` | Đang thực hiện, chưa đủ phiếu | Xếp loại Chưa đủ điểm; số điểm hiện tại là tạm tính. |
+| `DATN_2026_HK2` | Giai đoạn bảo vệ; 5 đăng ký đã duyệt | Không dùng để test đăng ký mới thành công. |
+| `DATN_2027_HK1` | Chuẩn bị mở đợt | Checklist dưới dùng đợt TEST riêng. |
+| `DT2026_01` | Đã bảo vệ xong; 4 phiếu đã xác nhận; tổng `9,39`, Xuất sắc, đã khóa điểm | Dùng đối chiếu kết quả mẫu, không sửa cho các ca lỗi. |
+| `DT2026_02` | Đang thực hiện, chưa đủ phiếu | Chưa công bố điểm tổng kết và xếp loại; không tính từ điểm thành phần còn thiếu. |
 | `DT2026_03` | Chờ bảo vệ, chưa đủ phiếu | Không hiện nút Gửi yêu cầu bảo vệ vì đã qua bước đó. |
 
 ## 3. Luồng kiểm thử nhanh từ đầu đến cuối
@@ -68,20 +68,20 @@ Chạy theo thứ tự. Với các nhánh lỗi ở mục 4, thực hiện tại
 
 | Mã | Vai trò | Các bước | Kết quả mong đợi | Kết quả thực tế |
 | --- | --- | --- | --- | --- |
-| E2E-01 | BCN | Tạo đợt chính/đối chứng theo mục 2. Trên đợt chính bấm Mở đăng ký và xác nhận. | Thành Đang cho đăng ký đề tài. | NOT RUN |
-| E2E-02 | SV-A/B/C | Mỗi tài khoản vào Đợt Đồ Án → Danh sách đăng ký → New, chọn chính mình và đợt chính, lưu. | Mỗi người có một đăng ký Chờ duyệt. | NOT RUN |
-| E2E-03 | BCN | Duyệt đăng ký cho A/B; Từ chối cho C và xác nhận. | A/B đã duyệt, C bị từ chối. | NOT RUN |
-| E2E-04 | BCN | Đề Tài & Tiến Độ → Đề tài tốt nghiệp → New. Tạo A/B, gán đúng đăng ký và Hà Quyên làm GVHD. | Đang thực hiện; tự hiện đúng sinh viên/đợt, xếp loại Chưa đủ điểm. | NOT RUN |
-| E2E-05 | BCN | Tạo hai đợt báo cáo chính và một đối chứng. Trên đợt chính bấm Đóng đăng ký / Bắt đầu thực hiện, xác nhận. | Đợt chính thành Đang thực hiện đồ án. | NOT RUN |
+| E2E-01 | BCN | Tạo đợt chính/đối chứng. Trên đợt chính bấm Thêm sinh viên tham gia, chọn A và B từ danh sách học phần. | A/B thấy đợt trong Đợt đồ án của tôi từ lúc chuẩn bị. C ngoài danh sách không thấy đợt. | NOT RUN |
+| E2E-02 | GV-HD / BCN | GV-HD gửi đề xuất A trong Ngân hàng đề tài. BCN duyệt rồi Mở chọn đề tài. | Đề xuất chờ duyệt trước khi BCN xử lý. Sau khi đợt mở, A thấy đề xuất đã duyệt. | NOT RUN |
+| E2E-03 | SV-A/B / BCN | A chọn đề tài có sẵn. B bấm Tự đề xuất đề tài ngay trên đợt, nhập và lưu. BCN duyệt đề xuất B. | A chờ giao. B chờ duyệt, sau duyệt tự chuyển Chờ giao đề tài. | NOT RUN |
+| E2E-04 | BCN | Mở từng đề tài và bấm Giao đề tài. Nhập mã A/B. Kiểm tra GVHD ở A, chọn GVHD Hà Quyên ở B rồi lưu. | A cố định GVHD là người đề xuất. Bộ chọn của B chỉ hiện GVHD cùng chuyên ngành và server chặn lưu sai chuyên ngành. Sau lưu, cả hai thấy đề tài chính thức. | NOT RUN |
+| E2E-05 | BCN | Tạo hai đợt báo cáo chính và một đối chứng. Trên đợt chính bấm Bắt đầu thực hiện. | Đợt chính thành Đang thực hiện đồ án. | NOT RUN |
 | E2E-06 | SV-A/B | Mỗi người dùng Nộp báo cáo tiến độ → New, nộp tệp cho từng đợt 1 và 2. | 4 bài, mỗi cặp đề tài/đợt báo cáo có phiên bản 1, chờ duyệt. Đợt 1 không trễ; đợt 2 trễ. | NOT RUN |
 | E2E-07 | GV-HD | Mở 4 bài, nhập nhận xét và bấm Đạt yêu cầu. | Cả 4 bài đạt; nhận xét còn khi tải lại. | NOT RUN |
 | E2E-08 | SV-A/B | Mỗi người mở đề tài mình, bấm Gửi yêu cầu bảo vệ. | Thành Chờ GVHD xác nhận bảo vệ. | NOT RUN |
 | E2E-09 | GV-HD | Bấm Xác nhận đủ điều kiện bảo vệ từng đề tài; nhập điểm GVHD A=`8`, B=`7`, lưu. Nếu cho điểm 0, bấm Xác nhận điểm GVHD để xác nhận đó là điểm 0 thực sự. | Chờ bảo vệ, cờ đồng ý bật; điểm lưu đúng, Đã nhập điểm GVHD bật. | NOT RUN |
 | E2E-10 | BCN | Tạo hội đồng theo mục 2. Gán hội đồng cho A/B trên form đề tài, rồi Chốt lịch trên hội đồng. | Đã chốt lịch; tab thành viên/đề tài của hội đồng chỉ đọc. | NOT RUN |
 | E2E-11 | BCN | Trên đợt chính bấm Bắt đầu bảo vệ, rồi trên hội đồng bấm Bắt đầu chấm / Tạo phiếu. | Đợt ở Giai đoạn bảo vệ; hội đồng Đang tiến hành chấm thi; có 4 phiếu chưa chấm: mỗi đề tài × mỗi thành viên. | NOT RUN |
-| E2E-12 | HĐ-1 | Vào Phiếu chấm điểm. A: báo cáo `8`, đồ án `9`; B: `6`, `7`. Lưu, bấm Xác nhận điểm từng phiếu. | Hai phiếu đã chấm, có ngày chấm; A/B vẫn Chưa đủ điểm vì thiếu HĐ-2. | NOT RUN |
-| E2E-13 | HĐ-2 | A: báo cáo `10`, đồ án `9`; B: `8`, `7`. Lưu và Xác nhận điểm. | A: TB báo cáo `9`, TB đồ án `9`, tổng `8,70`, Giỏi. B: TB báo cáo `7`, TB đồ án `7`, tổng `7,00`, Khá. | NOT RUN |
-| E2E-14 | BCN | Trên hội đồng bấm Hoàn thành và khóa điểm, xác nhận. | Hội đồng hoàn thành; A/B Đã bảo vệ xong và đã khóa điểm. | NOT RUN |
+| E2E-12 | HĐ-1 | Vào Phiếu chấm điểm. A: báo cáo `8`, đồ án `9`; B: `6`, `7`. Lưu, bấm Xác nhận điểm từng phiếu. | Hai phiếu đã chấm, có ngày chấm; A/B còn Chờ bảo vệ vì thiếu HĐ-2, chưa hiện kết quả cuối cùng. | NOT RUN |
+| E2E-13 | HĐ-2 | A: báo cáo `10`, đồ án `9`; xác nhận A trước và mở A/B để đối chiếu. Sau đó B: `8`, `7`, xác nhận. | A tự thành Đã bảo vệ xong, đã khóa điểm; TB `9/9`, tổng `8,70`, Giỏi trong khi B còn chờ. Xác nhận B xong thì B tự hoàn tất, tổng `7,00`, Khá. Không cần BCN chốt hội đồng mới đổi trạng thái đề tài. | NOT RUN |
+| E2E-14 | BCN | Trên hội đồng bấm Hoàn thành hội đồng, xác nhận. | Hội đồng hoàn thành; điểm và trạng thái các đề tài đã hoàn tất ở E2E-13 giữ nguyên. | NOT RUN |
 | E2E-15 | SV-A/B; BCN | SV cập nhật link mã nguồn; vào Thư viện ảnh Showcase → New nộp ảnh. BCN mở từng đề tài, Xác nhận lưu chiểu. | A/B thành Đã nộp lưu chiểu. | NOT RUN |
 | E2E-16 | BCN | Hoàn tất các ca cần đợt hoạt động, rồi bấm Kết thúc đợt. | Đợt thành Đã kết thúc đợt. | NOT RUN |
 
@@ -101,6 +101,8 @@ Chạy ca tại giai đoạn ghi trong điều kiện. Sau khi thử nhập sai,
 | TC-UI-04 | BCN; danh sách đề tài | Tìm mã A; bật/tắt cột Đợt và Hội đồng trong bộ chọn cột. | Tìm đúng; cột tùy chọn hoạt động; đọc được mã, tên, điểm và trạng thái khi phóng to cửa sổ. | NOT RUN |
 | TC-UI-05 | Có lịch hội đồng test | Chuyển Calendar tới tháng lịch test, mở sự kiện, đối chiếu form cùng tài khoản. | Cùng ngày/giờ/địa điểm theo múi giờ tài khoản. Không mặc định lịch mẫu cũ là 08:00. | NOT RUN |
 | TC-UI-06 | Tất cả vai trò | Thu nhỏ cửa sổ, cuộn bảng/form, mở menu bị gom vào More. | Vẫn truy cập được nút, tab, trường bắt buộc; không bị lớp che cản thao tác. | NOT RUN |
+| TC-UI-07 | Trình duyệt đã đăng nhập nhiều tài khoản trước đó | Đăng xuất rồi mở trang đăng nhập. | Hiện ngay ô tài khoản và mật khẩu, không hiện danh sách Choose a user. Vẫn bắt buộc xác thực mật khẩu. | NOT RUN |
+| TC-UI-08 | BCN, GV hoặc SV ĐATN | Đăng nhập từ địa chỉ gốc localhost:8069; khi đã đăng nhập, mở lại địa chỉ gốc. | Vào Đề tài tốt nghiệp thuộc Quản Lý Đồ Án. Liên kết cụ thể tới một bản ghi vẫn mở đúng bản ghi, không bị ép quay về trang đầu. | NOT RUN |
 
 ### 4.2. Chuyên ngành, lớp và hồ sơ
 
@@ -110,37 +112,43 @@ Chạy ca tại giai đoạn ghi trong điều kiện. Sau khi thử nhập sai,
 | --- | --- | --- | --- | --- |
 | TC-ORG-01 | BCN | Tạo chuyên ngành `TEST_CN_LAN01`, rồi lớp `TEST_LOP_LAN01`, điền tên, niên khóa và chọn chuyên ngành mới. | Lưu được; lớp hiện ở tab danh sách lớp của chuyên ngành. | NOT RUN |
 | TC-ORG-02 | BCN | Tạo chuyên ngành/lớp có mã trùng, điền đủ trường khác và lưu. | Bị chặn mã trùng; hủy bản ghi thử. | NOT RUN |
-| TC-ORG-03 | BCN | Tạo SV có mã/email mới, nhập tên, chọn lớp test, lưu. | Chuyên ngành theo lớp và chỉ đọc; có tài khoản liên kết. Mật khẩu mới không mặc định là 123456. | NOT RUN |
+| TC-ORG-03 | BCN | Tạo SV có mã/email mới, nhập tên, chọn lớp test, lưu. Đăng nhập bằng mã SV và mật khẩu tạm đã đặt. | Chuyên ngành theo lớp và chỉ đọc. Tài khoản có tên đăng nhập là mã SV. | NOT RUN |
 | TC-ORG-04 | BCN | Tạo SV trùng MSSV nhưng email mới; tạo GV trùng mã nhưng email khác. | Mỗi ca bị chặn trùng mã, không sinh thêm hồ sơ hợp lệ. | NOT RUN |
-| TC-ORG-05 | BCN | Tạo GV mã/email mới, đủ tên, chuyên ngành, học vị và hạn mức, lưu. | Có hồ sơ/tài khoản; GV hiện trong danh sách của chuyên ngành. | NOT RUN |
+| TC-ORG-05 | BCN | Tạo GV mã/email mới, đủ tên, chuyên ngành, học vị và hạn mức, lưu. | Tài khoản dùng mã GV làm tên đăng nhập. GV hiện trong danh sách của chuyên ngành. | NOT RUN |
 | TC-ORG-06 | BCN | Tạo hồ sơ với email đã là login khác, để trống Tài khoản liên kết, lưu. | Yêu cầu liên kết tài khoản hiện có; không tự lấy tài khoản đó cho hồ sơ mới. | NOT RUN |
 | TC-ORG-07 | SV-A; GV-HD | Đổi số điện thoại của mình, lưu/tải lại. Thử sửa mã, email, lớp/chuyên ngành, tài khoản liên kết. | Chỉ số điện thoại sửa được. Ghi số cũ để khôi phục sau test. | NOT RUN |
 | TC-ORG-08 | SV-A | Tìm/mở hồ sơ SV-B. | Không đọc được hồ sơ SV khác. GV có quyền đọc danh sách SV rộng hơn nên không dùng GV cho ca này. | NOT RUN |
+| TC-ORG-09 | BCN; chỉ dùng hồ sơ thử chưa có điểm, chưa chốt lịch bảo vệ | Chọn nhiều sinh viên gồm người chưa tham gia đợt và người đã được giao đề tài; Actions → Delete. | Xóa thành công cả nhóm cùng đăng ký, đề tài và dữ liệu con; tài khoản sinh viên bị vô hiệu hóa. Đề tài của giảng viên trở lại Đã duyệt; hồ sơ người khác giữ nguyên. | NOT RUN |
+| TC-ORG-10 | BCN; SV thử có trong hai đợt; đợt cần hủy chưa có điểm, chưa chốt lịch | Mở đợt → Sinh viên tham gia → Hủy tham gia đợt tại SV đó và xác nhận. | Chỉ xóa tham gia, lựa chọn, đề xuất riêng, đề tài và báo cáo của đợt đã chọn. Hồ sơ, tài khoản và đợt còn lại vẫn hoạt động. SV/GV không có nút này và không gọi được thao tác. | NOT RUN |
+| TC-ORG-11 | BCN; hồ sơ thử đã có điểm GVHD (kể cả 0), phiếu xác nhận hoặc đã chốt lịch | Thử xóa hồ sơ hoặc hủy tham gia. Thử chọn chung với hồ sơ chưa có điểm rồi xóa cả nhóm. | Bị chặn bằng thông báo nghiệp vụ rõ ràng; không xuất hiện lỗi khóa ngoại. Không xóa một phần nhóm, không mất kết quả học tập. | NOT RUN |
+| TC-ORG-12 | BCN | Tạo SV/GV không chọn tài khoản liên kết, lưu. Sau đó thử xóa trắng tài khoản liên kết. | Tự tạo tài khoản theo mã hồ sơ. Không được bỏ liên kết sau khi lưu. Email và số điện thoại đồng bộ với tài khoản. | NOT RUN |
+| TC-ORG-13 | BCN | Đổi email tài khoản/hồ sơ thành email của tài khoản ĐATN khác, kể cả khác chữ hoa hoặc có khoảng trắng đầu/cuối. Thử bỏ trống email. | Bị chặn trùng hoặc thiếu email. Tên đăng nhập theo mã và mật khẩu không đổi. | NOT RUN |
+| TC-ORG-14 | Admin ở quản lý người dùng | Thêm nhóm Giảng viên/BCN cho tài khoản Sinh viên; thử gỡ nhóm Sinh viên khi vẫn có hồ sơ. | Bị chặn vai trò không tương thích. BCN kế thừa nhóm Giảng viên vẫn hợp lệ. | NOT RUN |
 
 ### 4.3. Đợt đồ án và đăng ký
 
-Đường dẫn: **Đợt Đồ Án → Đợt làm đồ án / Danh sách đăng ký**.
+Đường dẫn: **Đợt Đồ Án → Đợt làm đồ án / Sinh viên tham gia**.
 
 | Mã | Điều kiện / vai trò | Các bước | Kết quả mong đợi | Kết quả thực tế |
 | --- | --- | --- | --- | --- |
-| TC-DOT-01 | BCN; đợt mới | Điền đủ mã/tên/niên khóa/học kỳ rồi lưu. | Chuẩn bị mở đợt, hiện Mở đăng ký. | NOT RUN |
+| TC-DOT-01 | BCN; đợt mới | Điền đủ mã/tên/niên khóa/học kỳ rồi lưu. | Chuẩn bị mở đợt, hiện Mở chọn đề tài. | NOT RUN |
 | TC-DOT-02 | BCN; chưa có điểm khóa | Thử `30/20/40`, rồi `-10/60/50`, mỗi lần lưu/hủy lỗi; thử `0/50/50`. | Hai bộ đầu bị chặn, bộ cuối hợp lệ. Khôi phục `30/20/50` trước test điểm. | NOT RUN |
 | TC-DOT-03 | BCN | Nhập kết thúc bảo vệ trước bắt đầu và lưu. | Bị chặn; cùng ngày được phép theo ràng buộc hiện tại. | NOT RUN |
-| TC-DOT-04 | BCN; Chuẩn bị | Bấm Mở đăng ký, hủy hộp thoại; kiểm tra. Bấm lại và xác nhận. | Hủy giữ trạng thái; xác nhận chuyển Đang cho đăng ký đề tài. | NOT RUN |
-| TC-DOT-05 | SV-A đã đăng ký chính | Tạo thêm đăng ký A vào cùng đợt. | Chặn đăng ký trùng. | NOT RUN |
-| TC-DOT-06 | SV-A; đợt đối chứng Chuẩn bị | Tạo đăng ký của mình vào đợt đối chứng. | Không lưu vì đợt chưa mở đăng ký. | NOT RUN |
-| TC-DOT-07 | SV-A | Tạo đăng ký, thử chọn SV-B. | Không chọn/đọc được B hoặc không lưu được đăng ký hộ. | NOT RUN |
-| TC-DOT-08 | SV-A; GV-HD | Mở đăng ký, tìm nút Duyệt đăng ký/Từ chối. | Không có thao tác duyệt cho vai trò này. | NOT RUN |
-| TC-DOT-09 | BCN; C Chờ duyệt | Bấm Từ chối, xác nhận. | Thành Từ chối; các nút duyệt/từ chối không còn hiện. Hiện chưa có nút mở lại đăng ký bị từ chối. | NOT RUN |
+| TC-DOT-04 | BCN; Chuẩn bị | Bấm Mở chọn đề tài khi danh sách trống. Thêm A/B rồi bấm lại. | Danh sách trống bị chặn; có sinh viên thì đợt chuyển Đang chọn đề tài. | NOT RUN |
+| TC-DOT-05 | BCN; A đã có trong đợt | Thêm A lần nữa vào cùng đợt. | Không trùng danh sách. | NOT RUN |
+| TC-DOT-06 | SV-A; đợt đối chứng | Tìm đợt chưa có tên A. | Đợt không xuất hiện. | NOT RUN |
+| TC-DOT-07 | SV-A | Tìm nút New trong danh sách sinh viên tham gia. | Không có nút tạo dòng tham gia. | NOT RUN |
+| TC-DOT-08 | SV-A; GV-HD | Tìm nút giao đề tài hoặc xác nhận danh sách học phần. | Hai quyền này chỉ dành cho BCN. | NOT RUN |
+| TC-DOT-09 | BCN; đợt đang chọn | Bấm Bắt đầu thực hiện khi A mới chọn, chưa được giao đề tài. | Bị chặn tới khi mọi sinh viên trong danh sách đều được giao. | NOT RUN |
 | TC-DOT-10 | BCN; A đã giao đề tài | Thử đổi sinh viên hoặc đợt trên đăng ký A, lưu. | Bị chặn vì đã giao đề tài; hủy thay đổi. | NOT RUN |
-| TC-DOT-11 | Sau khi đóng đăng ký | Dùng SV chưa đăng ký đợt đó tạo đăng ký mới. | Bị chặn do đợt đã đóng. Không dùng A/B để tránh lẫn lỗi trùng. | NOT RUN |
+| TC-DOT-11 | BCN; đợt đã bắt đầu thực hiện | Thử thêm C vào danh sách đợt. | Bị chặn vì giai đoạn chọn và giao đề tài đã kết thúc. | NOT RUN |
 | TC-DOT-12 | BCN; Giai đoạn bảo vệ, HĐ chưa hoàn thành | Bấm Kết thúc đợt, xác nhận. | Bị chặn, yêu cầu hoàn thành hội đồng; trạng thái giữ nguyên. | NOT RUN |
 
 ### 4.4. Ngân hàng đề tài và giao đề tài
 
 | Mã | Điều kiện / vai trò | Các bước | Kết quả mong đợi | Kết quả thực tế |
 | --- | --- | --- | --- | --- |
-| TC-TOP-01 | BCN | Ngân hàng đề tài → New, chọn đợt/chuyên ngành chính, nguồn và người đề xuất, lưu; Duyệt đề tài. | Thành Đã duyệt (Có thể đăng ký). Tạo bản khác cho nhánh Từ chối. | NOT RUN |
+| TC-TOP-01 | GV-HD; BCN | GV-HD đề xuất, BCN duyệt. Tạo bản khác cho nhánh Từ chối. | Sinh viên chọn được khi đề xuất đã duyệt và đợt đang mở chọn. | NOT RUN |
 | TC-TOP-02 | SV-A; GV-HD | Mở Ngân hàng đề tài, kiểm tra tạo/duyệt. | Theo ACL hiện tại hai vai trò chỉ đọc, không tạo hoặc duyệt đề xuất. | NOT RUN |
 | TC-TOP-03 | BCN; trước khi giao A | Tạo đề tài, thử chọn đăng ký chưa duyệt/bị từ chối. | Bộ chọn chỉ gợi ý đăng ký đã duyệt; không giao cho đăng ký chưa duyệt. | NOT RUN |
 | TC-TOP-04 | BCN; A đã có đề tài | Tạo đề tài mã mới nhưng cùng đăng ký A. | Chặn: mỗi đăng ký chỉ có một đề tài. | NOT RUN |
@@ -191,10 +199,10 @@ Chạy nhánh theo thứ tự: thiếu bài → bản mới chưa đạt → duy
 | TC-COU-05 | BCN; đã Chốt lịch | Xem tab thành viên/đề tài; chuyển đợt sang Giai đoạn bảo vệ rồi Bắt đầu chấm / Tạo phiếu. | Tab chỉ đọc, không nút thêm/xóa dòng; tạo đủ phiếu chưa có, không nhân đôi phiếu cũ. Chưa chuyển đợt sang bảo vệ thì bị chặn bắt đầu chấm. | NOT RUN |
 | TC-COU-06 | HĐ-1 | Tìm hoặc mở đường dẫn phiếu HĐ-2 từ phiên riêng. | Không đọc/sửa được phiếu người khác. | NOT RUN |
 | TC-COU-07 | HĐ-1; phiếu chưa khóa | Thử `-1`, `10,01` từng ô điểm, lưu/hủy lỗi; thử `0`, `10`. | Ngoài 0–10 bị chặn; 0/10 hợp lệ. Khôi phục điểm E2E trước xác nhận. | NOT RUN |
-| TC-COU-08 | HĐ-1; chưa xác nhận | Nhập/lưu điểm, chưa xác nhận; BCN xem A. Sau đó HĐ-1 Xác nhận điểm. | Phiếu chưa chấm không vào TB; xác nhận mới tính. Thiếu HĐ-2 vẫn Chưa đủ điểm. | NOT RUN |
+| TC-COU-08 | HĐ-1; chưa xác nhận | Nhập/lưu điểm, chưa xác nhận; BCN xem A. Sau đó HĐ-1 Xác nhận điểm và thử sửa phiếu đó khi HĐ-2 chưa chấm. | Chỉ nhập điểm chưa làm hoàn tất bảo vệ. Thiếu HĐ-2 thì A vẫn Chờ bảo vệ, chưa hiện TB/tổng kết/xếp loại. Phiếu HĐ-1 đã xác nhận không được sửa/xóa/hủy xác nhận. Phiếu xác nhận cuối cùng mới làm A tự hoàn tất và công bố kết quả. | NOT RUN |
 | TC-COU-09 | GV-HD; chưa khóa | Thử điểm GVHD `-0,1`, `11`, rồi nhập `8`. | Hai giá trị sai bị chặn, 8 lưu được. | NOT RUN |
-| TC-COU-10 | BCN; thiếu phiếu đã chấm | Hoàn thành và khóa điểm. | Bị chặn; vẫn Đang tiến hành chấm thi, đề tài chưa bị khóa do thao tác thất bại. | NOT RUN |
-| TC-COU-11 | BCN; đủ phiếu E2E | Đối chiếu TB/tổng/xếp loại A/B, hoàn thành HĐ. | A `9/9/8,70/Giỏi`; B `7/7/7,00/Khá`; hoàn thành khóa cả hai. | NOT RUN |
+| TC-COU-10 | BCN; một đề tài còn thiếu phiếu xác nhận | Hoàn thành hội đồng. | Bị chặn; hội đồng vẫn Đang chấm. Các đề tài đã đủ điểm vẫn giữ Đã bảo vệ xong và đã khóa; đề tài thiếu điểm tiếp tục chờ. | NOT RUN |
+| TC-COU-11 | BCN; đủ phiếu E2E | Đối chiếu trạng thái/TB/tổng/xếp loại A/B trước khi hoàn thành HĐ. | A/B đã tự hoàn tất và khóa điểm: A `9/9/8,70/Giỏi`; B `7/7/7,00/Khá`. Hoàn thành HĐ không làm thay đổi kết quả. | NOT RUN |
 | TC-COU-12 | HĐ-1, GV-HD; đã hoàn thành | Thử sửa điểm/nhận xét phiếu và điểm GVHD. | Chỉ đọc hoặc bị chặn; dữ liệu chấm đã khóa không đổi. | NOT RUN |
 | TC-COU-13 | BCN; đợt có điểm khóa | Đổi trọng số thành bộ vẫn tổng 100%, ví dụ `20/30/50`, lưu. | Bị chặn do có điểm khóa; hủy thay đổi. | NOT RUN |
 
@@ -209,17 +217,17 @@ Chạy nhánh theo thứ tự: thiếu bài → bản mới chưa đạt → duy
 
 ### 4.9. Thông báo và trạng thái đọc
 
-Đường dẫn: **Thông Báo → Quản lý thông báo / Thông báo của tôi**. A/B đã duyệt đăng ký, C bị từ chối.
+Đường dẫn: **Thông Báo → Quản lý thông báo / Thông báo của tôi**. A/B có tên trong danh sách học phần, C không tham gia đợt.
 
 | Mã | Điều kiện / vai trò | Các bước | Kết quả mong đợi | Kết quả thực tế |
 | --- | --- | --- | --- | --- |
-| TC-NOT-01 | BCN | Tạo Thông báo TEST LAN01, chọn đợt chính, nội dung, lưu; xem Người nhận. | Có A/B, không tự thêm C; người gửi là tài khoản hiện tại. | NOT RUN |
+| TC-NOT-01 | BCN | Tạo Thông báo TEST LAN01 sau khi đã phân công GVHD/hội đồng, chọn đợt chính, nội dung, lưu; xem Người nhận. | Có A/B, GVHD và các thành viên HĐ liên quan; không tự thêm C; người gửi là tài khoản hiện tại. | NOT RUN |
 | TC-NOT-02 | SV-A; BCN | A mở Thông báo của tôi → thông báo test → Đánh dấu đã đọc. BCN xem Người nhận. | A đã đọc, có ngày đọc; B chưa đọc giữ nguyên. | NOT RUN |
 | TC-NOT-03 | SV-C | Tìm/mở thông báo chỉ gửi A/B. | Không đọc được. | NOT RUN |
 | TC-NOT-04 | BCN | Đồng bộ người nhận hai lần, đếm dòng. Nếu có SV mới được duyệt sau khi đăng, đồng bộ thêm. | Không tạo trùng; thêm SV mới được duyệt. | NOT RUN |
 | TC-NOT-05 | BCN; đã có người nhận | Đổi đợt thông báo sang đối chứng, lưu. | Bị chặn; hủy thay đổi. | NOT RUN |
 | TC-NOT-06 | BCN; SV-A | BCN thêm tệp thật ở tab đính kèm, lưu; A mở thông báo và tải. | A tải được tệp đúng; người không nhận không truy cập được theo quyền. | NOT RUN |
-| TC-NOT-07 | SV-A; GV-HD | Kiểm tra Quản lý thông báo và quyền tạo. | Không đăng thông báo chính thức. GVHD không tự là người nhận đợt: danh sách tự sinh hiện lấy SV đã duyệt. | NOT RUN |
+| TC-NOT-07 | SV-A; GV-HD | Kiểm tra quyền tạo thông báo. GVHD mở thông báo của đợt đã được phân công và đánh dấu đã đọc. | SV/GVHD không được đăng thông báo chính thức. GVHD là người nhận theo phân công; nút đánh dấu đã đọc ẩn sau khi đã đọc. | NOT RUN |
 
 ### 4.10. Trao đổi tiến độ
 
@@ -241,7 +249,7 @@ TC-GAP-01 đến TC-GAP-04 đã được bổ sung điều kiện kiểm soát t
 | Mã | Cách thử trên dữ liệu TEST | Kết quả mong muốn | Kết quả thực tế |
 | --- | --- | --- | --- |
 | TC-GAP-01 | A chờ GVHD xác nhận; đổi bài mới nhất từ Đạt sang Cần sửa rồi thử xác nhận bảo vệ. | Kiểm tra lại điều kiện/thu hồi yêu cầu; không xác nhận khi bản mới nhất chưa đạt. | NOT RUN |
-| TC-GAP-02 | Chưa nhập điểm GVHD A; chấm đủ phiếu HĐ, thử hoàn thành. Sau đó GVHD bấm Xác nhận điểm GVHD với điểm 0 và thử lại. | Lần đầu bị chặn thiếu điểm GVHD; sau xác nhận điểm 0 được coi là hợp lệ, không nhầm với chưa nhập. Điểm 0 trên dữ liệu cũ cần được GVHD xác nhận lại. | NOT RUN |
+| TC-GAP-02 | Chưa nhập điểm GVHD A; xác nhận đủ phiếu HĐ. Sau đó GVHD bấm Xác nhận điểm GVHD với điểm 0. | Trước đó A vẫn chờ và không hiện kết quả; sau xác nhận 0, A tự chuyển Đã bảo vệ xong và hiện đủ kết quả. Điểm 0 cũ cần được xác nhận lại. | NOT RUN |
 | TC-GAP-03 | HĐ đã chốt/đang chấm; thử đổi HĐ trên form đề tài, thêm thành viên qua đường dẫn khác hoặc đổi lịch. | Phân công/lịch/phiếu vẫn nhất quán theo quy trình đã chốt; không vượt khóa bằng màn hình khác. | NOT RUN |
 | TC-GAP-04 | Đợt kết thúc; BCN thử tạo thêm đề tài/đợt báo cáo; SV thử nộp vào đề tài còn Đang thực hiện. | Có quy tắc đóng dữ liệu nhất quán, không chỉ đổi nhãn trạng thái. | NOT RUN |
 | TC-GAP-05 | Gán số đề tài vượt hạn mức hướng dẫn của một GV test. | Nếu hạn mức là điều kiện bắt buộc thì phải chặn/cảnh báo; cần xác nhận chính sách. | NOT RUN |

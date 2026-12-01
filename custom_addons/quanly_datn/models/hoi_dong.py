@@ -3,6 +3,7 @@ from odoo import models, fields, api, _
 from odoo.exceptions import AccessError, ValidationError, UserError
 
 class HoiDong(models.Model):
+    _inherit = 'quanly.ui.permissions'
     _name = 'quanly.hoidong'
     _description = 'Hội đồng chấm bảo vệ đồ án tốt nghiệp'
     _rec_name = 'ten_hoi_dong'
@@ -51,7 +52,7 @@ class HoiDong(models.Model):
             if vals['trang_thai'] == 'hoan_thanh':
                 if any(not rec.de_tai_ids or not rec.thanh_vien_ids for rec in self):
                     raise UserError(_('Hội đồng chưa có đủ đề tài và thành viên.'))
-                if any(dt.trang_thai != 'da_bao_ve' or not dt.da_khoa_diem for dt in self.mapped('de_tai_ids')):
+                if any(dt.trang_thai not in ('da_bao_ve', 'da_luu_chieu') or not dt.da_khoa_diem for dt in self.mapped('de_tai_ids')):
                     raise UserError(_('Cần hoàn thành và khóa điểm bằng nút nghiệp vụ.'))
         if set(vals) & {'dot_do_an_id', 'chuyen_nganh_id'} and any(rec.de_tai_ids for rec in self):
             raise UserError(_('Hội đồng đã có đề tài; không được đổi đợt hoặc chuyên ngành.'))
@@ -62,6 +63,7 @@ class HoiDong(models.Model):
                     for member in rec.thanh_vien_ids:
                         if not dt.phieu_cham_diem_ids.filtered(lambda p: p.hoi_dong_giang_vien_id == member):
                             self.env['quanly.phieuchamdiem'].create({'de_tai_id': dt.id, 'hoi_dong_giang_vien_id': member.id})
+            self.mapped('de_tai_ids')._try_finish_defense()
         return result
 
     def _check_ready(self):
@@ -112,7 +114,7 @@ class HoiDong(models.Model):
                 graded = dt.phieu_cham_diem_ids.filtered(lambda p: p.trang_thai == 'da_cham').mapped('hoi_dong_giang_vien_id')
                 if not rec.thanh_vien_ids or rec.thanh_vien_ids - graded:
                     raise UserError(_('Cần đủ phiếu đã chấm của từng thành viên cho mỗi đề tài.'))
-        self.mapped('de_tai_ids').write({'trang_thai': 'da_bao_ve', 'da_khoa_diem': True})
+        self.mapped('de_tai_ids')._try_finish_defense()
         self.write({'trang_thai': 'hoan_thanh'})
 
 
@@ -259,7 +261,9 @@ class PhieuChamDiem(models.Model):
                 raise AccessError(_('Điểm đã khóa, không thể tạo phiếu chấm mới.'))
             if vals.get('trang_thai') == 'da_cham':
                 vals['ngay_cham'] = fields.Datetime.now()
-        return super().create(vals_list)
+        records = super().create(vals_list)
+        records.mapped('de_tai_id')._try_finish_defense()
+        return records
 
     def write(self, vals):
         self.check_access('write')
@@ -275,6 +279,8 @@ class PhieuChamDiem(models.Model):
                 raise AccessError(_('Giảng viên chỉ được sửa điểm, nhận xét và trạng thái chấm.'))
         if any(rec.de_tai_id.da_khoa_diem for rec in self):
             raise AccessError(_('Điểm đã khóa, không thể chỉnh sửa phiếu chấm.'))
+        if any(rec.trang_thai == 'da_cham' for rec in self):
+            raise UserError(_('Phiếu đã xác nhận, không thể sửa hoặc hủy xác nhận điểm.'))
         if vals.get('de_tai_id') and self.env['quanly.detai'].browse(vals['de_tai_id']).da_khoa_diem:
             raise AccessError(_('Không thể chuyển phiếu vào đề tài đã khóa điểm.'))
         if vals.get('de_tai_id'):
@@ -283,11 +289,15 @@ class PhieuChamDiem(models.Model):
             vals = dict(vals, ngay_cham=fields.Datetime.now())
         elif vals.get('trang_thai') == 'chua_cham':
             vals = dict(vals, ngay_cham=False)
-        return super().write(vals)
+        result = super().write(vals)
+        self.mapped('de_tai_id')._try_finish_defense()
+        return result
 
     def unlink(self):
         self.mapped('de_tai_id.dot_do_an_id')._check_open()
         if any(rec.de_tai_id.da_khoa_diem for rec in self):
             raise AccessError(_('Điểm đã khóa, không thể xóa phiếu chấm.'))
+        if any(rec.trang_thai == 'da_cham' for rec in self):
+            raise UserError(_('Không thể xóa phiếu đã xác nhận điểm.'))
         return super().unlink()
 

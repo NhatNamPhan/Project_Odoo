@@ -4,6 +4,7 @@ from odoo.exceptions import AccessError, ValidationError, UserError
 import pytz
 
 class DotBaoCao(models.Model):
+    _inherit = 'quanly.ui.permissions'
     _name = 'quanly.dotbaocao'
     _description = 'Đợt nộp báo cáo tiến độ'
     _rec_name = 'ten_dot_bao_cao'
@@ -71,7 +72,7 @@ class BaoCao(models.Model):
     phien_ban = fields.Integer(string='Phiên bản nộp', default=1)
     ten_tep = fields.Char(string='Tên tệp báo cáo', required=True)
     file_bao_cao = fields.Binary(string='Tệp đính kèm (PDF/Word)', required=True)
-    url_tep = fields.Char(string='URL tệp lưu trữ')
+    url_tep = fields.Char(string='Đường dẫn tệp báo cáo', compute='_compute_url_tep', store=True)
     ngay_nop = fields.Datetime(string='Ngày nộp', default=fields.Datetime.now, readonly=True)
     nop_tre = fields.Boolean(string='Nộp trễ hạn', compute='_compute_nop_tre', store=True)
     phan_hoi_gvhd = fields.Text(string='Nhận xét / Phản hồi của GVHD')
@@ -85,6 +86,11 @@ class BaoCao(models.Model):
     _sql_constraints = [
         ('de_tai_dot_phien_ban_uniq', 'unique(de_tai_id, dot_bao_cao_id, phien_ban)', 'Phiên bản báo cáo đã tồn tại trong đợt này.'),
     ]
+
+    @api.depends('file_bao_cao', 'ten_tep')
+    def _compute_url_tep(self):
+        for rec in self:
+            rec.url_tep = f'/web/content?model=quanly.baocao&id={rec.id}&field=file_bao_cao&filename_field=ten_tep&download=true' if rec.id else False
 
     @api.constrains('phien_ban')
     def _check_phien_ban(self):
@@ -107,6 +113,9 @@ class BaoCao(models.Model):
     @api.model_create_multi
     def create(self, vals_list):
         for vals in vals_list:
+            if not vals.get('file_bao_cao'):
+                raise ValidationError(_('Cần tải lên tệp báo cáo.'))
+            vals.pop('url_tep', None)
             de_tai = self.env['quanly.detai'].browse(vals.get('de_tai_id'))
             dot_bao_cao = self.env['quanly.dotbaocao'].browse(vals.get('dot_bao_cao_id'))
             if not de_tai.exists() or not dot_bao_cao.exists() or dot_bao_cao.dot_do_an_id != de_tai.dot_do_an_id:
@@ -148,6 +157,12 @@ class BaoCao(models.Model):
 
     def write(self, vals):
         self.check_access('write')
+        if 'url_tep' in vals:
+            raise AccessError(_('Đường dẫn báo cáo do hệ thống tạo từ tệp đã nộp.'))
+        if not self._is_bcn() and (not self.env.user.has_group('quanly_datn.group_datn_giang_vien') or any(
+            rec.de_tai_id.giang_vien_huong_dan_id.user_id != self.env.user for rec in self
+        )):
+            raise AccessError(_('Chỉ giảng viên hướng dẫn được phản hồi báo cáo.'))
         self.mapped('de_tai_id.dot_do_an_id')._check_open()
         if any(rec.de_tai_id.trang_thai in ('cho_bao_ve', 'da_bao_ve', 'da_luu_chieu') for rec in self):
             raise UserError(_('Báo cáo đã dùng để xác nhận bảo vệ, không thể sửa đánh giá hoặc bài nộp.'))
@@ -155,10 +170,6 @@ class BaoCao(models.Model):
             raise UserError(_('Bài đã nộp không được ghi đè. Cần nộp phiên bản mới.'))
         if self._is_bcn():
             return super().write(vals)
-        if not self.env.user.has_group('quanly_datn.group_datn_giang_vien') or any(
-            rec.de_tai_id.giang_vien_huong_dan_id.user_id != self.env.user for rec in self
-        ):
-            raise AccessError(_('Chỉ giảng viên hướng dẫn được phản hồi báo cáo.'))
         allowed_fields = {'phan_hoi_gvhd', 'trang_thai'}
         if not set(vals).issubset(allowed_fields):
             raise AccessError(_('Giảng viên chỉ được cập nhật phản hồi và trạng thái duyệt báo cáo.'))
@@ -168,6 +179,11 @@ class BaoCao(models.Model):
         self.mapped('de_tai_id.dot_do_an_id')._check_open()
         if any(rec.trang_thai != 'dang_cho' or rec.de_tai_id.trang_thai != 'dang_thuc_hien' for rec in self):
             raise UserError(_('Không thể xóa báo cáo đã đánh giá hoặc đã gửi yêu cầu bảo vệ.'))
+        return super().unlink()
+
+    def _unlink_for_withdrawal(self):
+        self.check_access('unlink')
+        self.mapped('de_tai_id')._check_can_withdraw()
         return super().unlink()
 
     @api.depends('ngay_nop', 'dot_bao_cao_id.han_nop')

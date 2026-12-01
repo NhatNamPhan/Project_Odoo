@@ -26,12 +26,15 @@ batch = env['quanly.dotdoan'].create({'ma_dot': 'AUDIT_FULL_CYCLE', 'ten_dot': '
 batch = batch.with_user(manager)
 denied(UserError, lambda: batch.write({'trang_thai': 'dang_bao_ve'}))
 denied(AccessError, lambda: batch.with_user(student).action_mo_dang_ky())
+registration = env['quanly.dangky'].with_user(manager).create({'sinh_vien_id': sv.id, 'dot_do_an_id': batch.id})
 batch.action_mo_dang_ky()
 denied(UserError, lambda: batch.action_mo_dang_ky())
-registration = env['quanly.dangky'].with_user(student).create({'sinh_vien_id': sv.id, 'dot_do_an_id': batch.id})
-registration.with_user(manager).action_duyet()
+assert registration.trang_thai == 'da_duyet'
 denied(UserError, lambda: registration.with_user(manager).write({'trang_thai': 'cho_duyet'}))
-topic = env['quanly.detai'].create({'ma_de_tai': 'AUDIT_FULL_CYCLE', 'ten_de_tai': 'Audit', 'dang_ky_id': registration.id, 'giang_vien_huong_dan_id': gv.id})
+proposal = env['quanly.nganhangdetai'].with_user(lecturer).create({'dot_do_an_id': batch.id, 'ten_de_tai': 'Audit'})
+proposal.with_user(manager).action_duyet()
+proposal.with_user(student).action_chon_de_tai()
+topic = env['quanly.detai'].with_user(manager).with_context(**registration.action_giao_de_tai()['context']).create({'ma_de_tai': 'AUDIT_FULL_CYCLE'})
 topic = topic.with_user(manager)
 assert topic.xep_loai == 'chua_du_diem'
 denied(UserError, lambda: topic.write({'da_khoa_diem': True}))
@@ -59,6 +62,7 @@ topic.with_user(lecturer).action_tu_choi_bao_ve()
 topic.with_user(lecturer).action_cho_lam_lai()
 topic.with_user(student).action_gui_xac_nhan_bao_ve()
 topic.with_user(lecturer).action_xac_nhan_bao_ve()
+topic.with_user(lecturer).write({'diem_gvhd': 8})
 denied(UserError, lambda: report.with_user(lecturer).action_can_sua())
 denied(UserError, lambda: report.with_user(manager).write({'file_bao_cao': base64.b64encode(b'overwrite')}))
 denied(UserError, lambda: env['quanly.dotbaocao'].with_user(manager).create({'dot_do_an_id': batch.id, 'ten_dot_bao_cao': 'Late', 'thu_tu': 2, 'han_nop': '2026-12-10'}))
@@ -82,13 +86,11 @@ assert len(score) == 1
 denied(ValidationError, lambda: score.write({'diem_bao_cao': 11}))
 denied(AccessError, lambda: score.with_user(lecturer).write({'diem_do_an': 10}))
 score.write({'diem_bao_cao': 9, 'diem_do_an': 10})
+assert topic.trang_thai == 'cho_bao_ve'
+assert topic.diem_do_an_tb == 0 and topic.diem_tong_ket == 0
 score.action_xac_nhan_diem()
-assert topic.xep_loai == 'chua_du_diem'
-denied(UserError, lambda: council.action_hoan_thanh())
-# Explicit zero is valid and distinct from a missing grade.
-topic.with_user(lecturer).action_xac_nhan_diem_gvhd()
-assert topic.diem_gvhd_da_nhap
-topic.with_user(lecturer).write({'diem_gvhd': 8})
+assert topic.trang_thai == 'da_bao_ve' and topic.da_khoa_diem
+assert council.trang_thai == 'dang_cham'
 assert topic.diem_tong_ket == 9.2
 assert topic.xep_loai == 'xuat_sac'
 council.action_hoan_thanh()
@@ -109,12 +111,15 @@ denied(UserError, lambda: env['quanly.dotbaocao'].create({'dot_do_an_id': batch.
 denied(UserError, lambda: score.write({'diem_do_an': 8}))
 denied(UserError, lambda: registration.with_user(manager).write({'trang_thai': 'tu_choi'}))
 denied(UserError, lambda: council.write({'dia_diem': 'Closed'}))
-denied(UserError, lambda: env['quanly.dangky'].with_user(student).create({'sinh_vien_id': sv.id, 'dot_do_an_id': batch.id}))
+denied(AccessError, lambda: env['quanly.dangky'].with_user(student).create({'sinh_vien_id': sv.id, 'dot_do_an_id': batch.id}))
 denied(UserError, lambda: batch.write({'trang_thai': 'chuan_bi'}))
 denied(UserError, lambda: batch.unlink())
 
 for user in (env.user, student, lecturer, member.user_id):
     views = env['ir.ui.view'].search([('model', '=like', 'quanly.%'), ('type', 'in', ['list', 'form', 'calendar'])])
     for view in views:
+        if view.model == 'quanly.them.sinhvien.dot' and not user.has_group('quanly_datn.group_datn_ban_chu_nhiem'):
+            denied(AccessError, lambda: env[view.model].with_user(user).get_view(view.id, view.type))
+            continue
         env[view.model].with_user(user).get_view(view.id, view.type)
-print(f'PASS: full lifecycle, {checks} rejected invalid operations, grades, archival, and all registered views for four roles')
+print(f'PASS: full lifecycle, {checks} rejected invalid operations, automatic thesis completion, and views for four roles')

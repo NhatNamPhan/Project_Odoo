@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <template id="login_direct_form" inherit_id="web.login" name="DATN: direct login form">
+        <!-- Show the regular password form even if the browser remembers users. -->
+        <xpath expr="//owl-component[@name='web.user_switch']" position="replace"/>
+        <xpath expr="//form[@role='form']" position="attributes">
+            <attribute name="t-attf-class">oe_login_form</attribute>
+        </xpath>
+        <xpath expr="//label[@for='login']" position="replace">
+            <label for="login" class="form-label">Tên đăng nhập</label>
+        </xpath>
+        <xpath expr="//input[@name='login']" position="attributes">
+            <attribute name="placeholder">Mã sinh viên, mã giảng viên hoặc email Admin</attribute>
+        </xpath>
+    </template>
+</odoo>

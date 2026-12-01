@@ -5,6 +5,9 @@
 -- GVHD: ThS. Nguyễn Thị Hà Quyên
 -- Hệ Quản Trị CSDL: PostgreSQL (15+)
 -- File: database_schema_postgres.sql
+-- Đây là lược đồ logic tham chiếu ERD v11, không phải migration của Odoo.
+-- Odoo đang dùng các bảng quanly_*, res_users/res_partner và res_groups.
+-- Cập nhật database Odoo bằng -u quanly_datn; xem ánh xạ trong README.md.
 -- ====================================================================
 
 DROP TABLE IF EXISTS NGUOINHANTHONGBAO CASCADE;
@@ -162,7 +165,7 @@ CREATE TABLE HOIDONG (
 CREATE TABLE DETAI (
     idDeTai VARCHAR(50) PRIMARY KEY,
     idDangKy VARCHAR(50) NOT NULL UNIQUE,
-    idNganHangDeTai VARCHAR(50) NULL UNIQUE,
+    idNganHangDeTai VARCHAR(50) NOT NULL UNIQUE,
     idGiangVienHuongDan VARCHAR(50) NOT NULL,
     idHoiDong VARCHAR(50) NULL,
     maDeTai VARCHAR(50) NOT NULL UNIQUE,

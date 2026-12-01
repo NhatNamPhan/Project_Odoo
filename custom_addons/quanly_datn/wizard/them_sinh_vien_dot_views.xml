@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_them_sinh_vien_dot_form" model="ir.ui.view">
+        <field name="name">quanly.them.sinhvien.dot.form</field>
+        <field name="model">quanly.them.sinhvien.dot</field>
+        <field name="arch" type="xml">
+            <form string="Thêm sinh viên từ danh sách học phần">
+                <p>Chọn các sinh viên có tên trong danh sách học phần đã chốt trên cổng trường.</p>
+                <group>
+                    <field name="dot_do_an_id"/>
+                    <field name="da_co_sinh_vien_ids" invisible="1"/>
+                    <field name="sinh_vien_ids" widget="many2many_tags" options="{'no_create': True}"
+                           domain="[('trang_thai', '=', 'dang_hoc'), ('user_id.active', '=', True), ('id', 'not in', da_co_sinh_vien_ids)]"/>
+                </group>
+                <footer>
+                    <button name="action_them" type="object" string="Thêm vào đợt" class="btn-primary"/>
+                    <button string="Hủy" special="cancel" class="btn-secondary"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+</odoo>

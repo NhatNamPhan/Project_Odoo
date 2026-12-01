@@ -52,17 +52,19 @@ print(f"- Đã chuẩn hóa {len(lop_map)} lớp sinh hoạt.")
 
 # Helper cập nhật hoặc tạo user
 User = env['res.users'].sudo()
-def upsert_user(name, login, password, groups):
-    u = User.search([('login', '=', login)], limit=1)
+def upsert_user(name, login, email, password, groups, linked_user):
+    u = linked_user or User.search([('login', '=', login)], limit=1)
     if u:
         u.write({
             'name': name,
+            'email': email,
             'groups_id': [(4, g.id) for g in groups]
         })
     else:
         u = User.create({
             'name': name,
             'login': login,
+            'email': email,
             'password': password,
             'groups_id': [(6, 0, [g.id for g in groups])],
         })
@@ -79,8 +81,8 @@ gvs = [
 ]
 gv_map = {}
 for email, name, ma, sdt, cn_id, hoc_vi, han_muc in gvs:
-    u = upsert_user(name, email, '123456', [group_gv, group_internal])
     rec = GiangVien.search([('ma_gv', '=', ma)], limit=1)
+    u = upsert_user(name, ma, email, '123456', [group_gv, group_internal], rec.user_id)
     vals = {
         'user_id': u.id,
         'ma_gv': ma,
@@ -109,8 +111,8 @@ svs = [
 ]
 sv_map = {}
 for email, name, mssv, sdt, ma_lop in svs:
-    u = upsert_user(name, email, '123456', [group_sv, group_internal])
     rec = SinhVien.search([('ma_sv', '=', mssv)], limit=1)
+    u = upsert_user(name, mssv, email, '123456', [group_sv, group_internal], rec.user_id)
     vals = {
         'user_id': u.id,
         'ma_sv': mssv,
@@ -293,10 +295,13 @@ dt_list = [
 dt_map = {}
 for ma, ten, dk_id, gv_id, gh, demo, mo_ta, d_gv, gv_duyet, nx, tt in dt_list:
     rec = DeTai.search([('ma_de_tai', '=', ma)], limit=1)
+    source = NganHang.search([('dot_do_an_id', '=', dot.id), ('ten_de_tai', '=', ten)], limit=1)
+    assert source, 'Missing bank source for sample thesis ' + ma
     vals = {
         'ma_de_tai': ma,
         'ten_de_tai': ten,
         'dang_ky_id': dk_id,
+        'ngan_hang_de_tai_id': source.id,
         'giang_vien_huong_dan_id': gv_id,
         'link_github': gh,
         'link_demo': demo,
@@ -385,6 +390,8 @@ hd1.action_chot_lich()
 print(f"- Đã chuẩn hóa Hội đồng bảo vệ: {hd1.ten_hoi_dong}")
 
 # 13. Cập nhật Phiếu chấm điểm
+dot.action_bat_dau_bao_ve()
+hd1.action_bat_dau_cham()
 PhieuCham = env['quanly.phieuchamdiem'].sudo()
 phieu_data = [
     (dt_map['DT2026_01'].id, hdgv_map[gv_map['GV03'].id].id, 9.5, 9.5, 'Sản phẩm hoàn thiện xuất sắc, có tính ứng dụng thực tế cao.', 'da_cham'),
@@ -403,14 +410,14 @@ for dt_id, cb_id, d_bc, d_da, nx, tt in phieu_data:
         'trang_thai': tt,
     }
     if rec:
-        rec.write(vals)
+        rec.write({key: value for key, value in vals.items() if key not in ('de_tai_id', 'hoi_dong_giang_vien_id')})
     else:
         rec = PhieuCham.create(vals)
-    rec._compute_display_name()
 print(f"- Đã chuẩn hóa {len(phieu_data)} phiếu chấm điểm.")
 
 # 14. Cập nhật Thông báo
-ThongBao = env['quanly.thongbao'].sudo()
+# Official sample notices are authored by the administrator, not shell's OdooBot.
+ThongBao = env['quanly.thongbao'].with_user(env.ref('base.user_admin'))
 tb1 = ThongBao.search([('dot_do_an_id', '=', dot.id)], limit=1)
 tb_title = 'Thông báo số 01/TB-KCN: Kế hoạch thực hiện và hướng dẫn nộp ĐATN Học kỳ 2'
 tb_content = '<p>Ban Chủ nhiệm Khoa Công nghệ số thông báo đến toàn thể sinh viên làm ĐATN:</p><ul><li>Các mốc nộp báo cáo tiến độ Đợt 1, 2, 3 bắt buộc tuân thủ theo lịch.</li><li>Sinh viên thường xuyên liên hệ với GVHD để cập nhật tình hình thực hiện.</li></ul>'
@@ -426,11 +433,6 @@ else:
         'noi_dung': tb_content,
     })
 print(f"- Đã chuẩn hóa Thông báo chính thức: {tb1.tieu_de}")
-
-# Recompute display_names
-env['quanly.dangky'].sudo().search([])._compute_display_name()
-env['quanly.hoidonggiangvien'].sudo().search([])._compute_display_name()
-env['quanly.phieuchamdiem'].sudo().search([])._compute_display_name()
 
 env.cr.commit()
 print("🎉 ĐÃ HOÀN TẤT CẬP NHẬT DỮ LIỆU MẪU CHUẨN TIẾNG VIỆT UTF-8!")

@@ -1,4 +1,4 @@
-﻿<?xml version='1.0' encoding='utf-8'?>
+<?xml version='1.0' encoding='utf-8'?>
 <odoo>
     <record id="view_chuyennganh_tree" model="ir.ui.view">
         <field name="name">quanly.chuyennganh.list</field>
@@ -37,7 +37,7 @@
                             </field>
                         </page>
                         <page string="Danh sách Giảng viên">
-                            <field name="giang_vien_ids">
+                            <field name="giang_vien_ids" readonly="1">
                                 <list editable="bottom">
                                     <field name="ma_gv" />
                                     <field name="ho_ten" />
@@ -84,7 +84,7 @@
                     </group>
                     <notebook>
                         <page string="Sinh viên của lớp">
-                            <field name="sinh_vien_ids">
+                            <field name="sinh_vien_ids" readonly="1">
                                 <list editable="bottom">
                                     <field name="ma_sv" />
                                     <field name="ho_ten" />
@@ -140,14 +140,15 @@
                         </group>
                         <group string="Thông tin liên lạc">
                             <field name="email" placeholder="Ví dụ: nguyenvana@sv.ute.udn.vn" required="1" readonly="not ui_manager" />
-                            <field name="sdt" placeholder="Ví dụ: 0901234567" />
+                            <field name="sdt" placeholder="Ví dụ: 0901234567" readonly="not (ui_manager or ui_owner)" />
                         </group>
                     </group>
                     <group string="Tài khoản hệ thống" groups="quanly_datn.group_datn_ban_chu_nhiem">
-                        <field name="user_id" readonly="not ui_manager" />
+                        <field name="user_id" readonly="not ui_manager" required="0" />
                     </group>
                 </sheet>
                 <field name="ui_manager" invisible="1" />
+                <field name="ui_owner" invisible="1" />
             </form>
         </field>
     </record>
@@ -192,14 +193,15 @@
                         </group>
                         <group string="Thông tin liên lạc">
                             <field name="email" placeholder="Ví dụ: tranvanb@ute.udn.vn" required="1" readonly="not ui_manager" />
-                            <field name="sdt" placeholder="Ví dụ: 0909876543" />
+                            <field name="sdt" placeholder="Ví dụ: 0909876543" readonly="not (ui_manager or ui_owner)" />
                         </group>
                     </group>
                     <group string="Tài khoản hệ thống" groups="quanly_datn.group_datn_ban_chu_nhiem">
-                        <field name="user_id" readonly="not ui_manager" />
+                        <field name="user_id" readonly="not ui_manager" required="0" />
                     </group>
                 </sheet>
                 <field name="ui_manager" invisible="1" />
+                <field name="ui_owner" invisible="1" />
             </form>
         </field>
     </record>

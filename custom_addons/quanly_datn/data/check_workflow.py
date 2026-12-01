@@ -25,24 +25,17 @@ assert topic.diem_tong_ket == 9.39, topic.diem_tong_ket
 rejects(AccessError, lambda: topic.with_user(student).write({'trang_thai': 'cho_xac_nhan_bao_ve'}))
 rejects(AccessError, lambda: topic.sinh_vien_id.with_user(student).write({'user_id': other_lecturer.id}))
 rejects(AccessError, lambda: topic.with_user(other_lecturer).write({'diem_gvhd': 10}))
-rejects(ValidationError, lambda: topic.write({'diem_gvhd': 11}))
-rejects(ValidationError, lambda: topic.dot_do_an_id.write({'trong_so_gvhd': 0}))
+rejects(AccessError, lambda: topic.write({'diem_gvhd': 11}))
+rejects(UserError, lambda: topic.dot_do_an_id.write({'trong_so_gvhd': 0}))
 rejects(UserError, lambda: topic.write({'hoi_dong_id': False}))
 
-if topic.dot_do_an_id.trang_thai == 'dang_thuc_hien':
-    topic.dot_do_an_id.action_bat_dau_bao_ve()
-if topic.hoi_dong_id.trang_thai == 'da_chot_lich':
-    topic.hoi_dong_id.action_bat_dau_cham()
-
 phieu = topic.phieu_cham_diem_ids[:1]
-phieu.write({'trang_thai': 'chua_cham'})
-assert topic.diem_bao_cao_tb != 9.25
-phieu.write({'trang_thai': 'da_cham'})
-assert topic.diem_bao_cao_tb == 9.25
-topic.write({'da_khoa_diem': True})
+assert topic.trang_thai in ('da_bao_ve', 'da_luu_chieu')
+assert topic.da_khoa_diem
+rejects(AccessError, lambda: phieu.write({'trang_thai': 'chua_cham'}))
 rejects(AccessError, lambda: phieu.write({'diem_bao_cao': 8}))
 rejects(AccessError, lambda: topic.with_user(supervisor).write({'diem_gvhd': 8}))
-topic.write({'da_khoa_diem': False})
+rejects(UserError, lambda: topic.write({'da_khoa_diem': False}))
 
 report = topic.bao_cao_ids[:1]
 rejects(AccessError, lambda: report.with_user(student).write({'trang_thai': 'dat'}))

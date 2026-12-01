@@ -9,7 +9,7 @@ class SinhVien(models.Model):
     _description = 'Thông tin sinh viên'
     _rec_name = 'ho_ten'
 
-    user_id = fields.Many2one('res.users', string='Tài khoản liên kết', required=False, ondelete='set null')
+    user_id = fields.Many2one('res.users', string='Tài khoản liên kết', required=True, ondelete='restrict')
     ma_sv = fields.Char(string='Mã số sinh viên', required=True, copy=False)
     ho_ten = fields.Char(string='Họ và tên', required=True)
     email = fields.Char(string='Email', required=True)
@@ -33,6 +33,16 @@ class SinhVien(models.Model):
         ('user_id_uniq', 'unique(user_id)', 'Tài khoản người dùng này đã gắn với một sinh viên!')
     ]
 
+    @api.constrains('user_id')
+    def _check_profile_account(self):
+        self.mapped('user_id')._datn_check_profile_links()
+
+    def _datn_sync_contact_from_user(self):
+        for rec in self:
+            super(SinhVien, rec).write({
+                'ho_ten': rec.user_id.name, 'email': rec.user_id.email, 'sdt': rec.user_id.phone,
+            })
+
     @api.constrains('ma_sv')
     def _check_ma_sv_uniq(self):
         for rec in self:
@@ -51,31 +61,43 @@ class SinhVien(models.Model):
         groups = [group_internal.id]
         if group_sv:
             groups.append(group_sv.id)
+        initial_password = self.env['ir.config_parameter'].sudo().get_param('quanly_datn.student_initial_password')
+        users = self.env['res.users'].sudo().with_context(active_test=False)
 
         for vals in vals_list:
+            login = users._datn_login_from_code(vals.get('ma_sv') or self.env.context.get('default_ma_sv'))
+            vals['ma_sv'] = login
             email = vals.get('email')
-            name = vals.get('ho_ten') or vals.get('ma_sv')
-            if not email and vals.get('ma_sv'):
-                email = f"sv_{vals.get('ma_sv').lower()}@sv.ute.udn.vn"
+            if not email:
+                email = f"sv_{login.lower()}@sv.ute.udn.vn"
                 vals['email'] = email
 
-            if not vals.get('user_id') and email:
-                user = self.env['res.users'].sudo().search([('login', '=', email)], limit=1)
-                if user:
+            if not vals.get('user_id') and not self.env.context.get('default_user_id'):
+                users._datn_check_login_available(login)
+                if users.search_count(['|', ('email', '=', email), ('login', '=', email)]):
                     raise ValidationError(_('Email đã có tài khoản. Hãy liên kết tài khoản hiện có trong hồ sơ.'))
-                user = self.env['res.users'].sudo().create({
-                    'name': name,
-                    'login': email,
+                user = users.create({
+                    'name': vals.get('ho_ten') or login,
+                    'login': login,
                     'email': email,
-                    'password': secrets.token_urlsafe(24),
+                    'phone': vals.get('sdt'),
+                    'password': initial_password or secrets.token_urlsafe(24),
                     'groups_id': [(6, 0, groups)],
                 })
                 vals['user_id'] = user.id
-        return super().create(vals_list)
+        records = super().create(vals_list)
+        for rec in records:
+            rec.user_id.sudo().write({'name': rec.ho_ten, 'email': rec.email, 'phone': rec.sdt})
+            rec.user_id._datn_sync_profile_login(rec.ma_sv, 'quanly.giangvien')
+        return records
 
     def write(self, vals):
         if not self.env.user.has_group('quanly_datn.group_datn_ban_chu_nhiem') and not set(vals).issubset({'sdt'}):
             raise AccessError(_('Sinh viên chỉ được sửa số điện thoại trong hồ sơ.'))
+        if 'user_id' in vals and not vals['user_id']:
+            raise ValidationError(_('Hồ sơ sinh viên phải có tài khoản liên kết.'))
+        if 'ma_sv' in vals:
+            vals = dict(vals, ma_sv=self.env['res.users']._datn_login_from_code(vals['ma_sv']))
         res = super().write(vals)
         for rec in self:
             if rec.user_id:
@@ -83,11 +105,46 @@ class SinhVien(models.Model):
                 if 'ho_ten' in vals:
                     user_vals['name'] = vals['ho_ten']
                 if 'email' in vals:
-                    user_vals['login'] = vals['email']
                     user_vals['email'] = vals['email']
+                if 'sdt' in vals:
+                    user_vals['phone'] = vals['sdt']
                 if user_vals:
                     rec.user_id.sudo().write(user_vals)
+                if 'ma_sv' in vals or 'user_id' in vals:
+                    rec.user_id._datn_sync_profile_login(rec.ma_sv, 'quanly.giangvien')
         return res
+
+    def unlink(self):
+        self.check_access('unlink')
+        if not self.env.user.has_group('quanly_datn.group_datn_ban_chu_nhiem'):
+            raise AccessError(_('Chỉ Ban Chủ nhiệm Khoa được xóa hồ sơ sinh viên.'))
+        with self.env.cr.savepoint():
+            if self:
+                self.env.cr.execute(
+                    'UPDATE quanly_sinhvien SET write_date = write_date WHERE id IN %s',
+                    [tuple(sorted(self.ids))],
+                )
+            registrations = self.env['quanly.dangky'].search([('sinh_vien_id', 'in', self.ids)])
+            # Preflight the whole selection before removing any student's records.
+            registrations._check_can_withdraw()
+            proposals = self.env['quanly.nganhangdetai'].search([('sinh_vien_de_xuat_id', 'in', self.ids)])
+            proposals.mapped('dot_do_an_id')._check_open()
+            users = self.mapped('user_id').sudo()
+            student_users = users.filtered(lambda user:
+                user != self.env.user
+                and user not in (self.env.ref('base.user_root'), self.env.ref('base.user_admin'))
+                and user.has_group('quanly_datn.group_datn_sinh_vien')
+                and not user.has_group('base.group_system')
+                and not user.has_group('quanly_datn.group_datn_ban_chu_nhiem')
+                and not user.has_group('quanly_datn.group_datn_giang_vien')
+                and not self.env['quanly.giangvien'].sudo().search_count([('user_id', '=', user.id)])
+            )
+            registrations.unlink()
+            proposals.exists().unlink()
+            result = super().unlink()
+            # Keep user references in message history, but revoke access for removed students.
+            student_users.write({'active': False})
+        return result
 
 
 class GiangVien(models.Model):
@@ -96,7 +153,7 @@ class GiangVien(models.Model):
     _description = 'Thông tin giảng viên'
     _rec_name = 'ho_ten'
 
-    user_id = fields.Many2one('res.users', string='Tài khoản liên kết', required=False, ondelete='set null')
+    user_id = fields.Many2one('res.users', string='Tài khoản liên kết', required=True, ondelete='restrict')
     ma_gv = fields.Char(string='Mã giảng viên', required=True, copy=False)
     ho_ten = fields.Char(string='Họ và tên', required=True)
     email = fields.Char(string='Email', required=True)
@@ -116,6 +173,16 @@ class GiangVien(models.Model):
         ('user_id_uniq', 'unique(user_id)', 'Tài khoản người dùng này đã gắn với một giảng viên!')
     ]
 
+    @api.constrains('user_id')
+    def _check_profile_account(self):
+        self.mapped('user_id')._datn_check_profile_links()
+
+    def _datn_sync_contact_from_user(self):
+        for rec in self:
+            super(GiangVien, rec).write({
+                'ho_ten': rec.user_id.name, 'email': rec.user_id.email, 'sdt': rec.user_id.phone,
+            })
+
     @api.constrains('ma_gv')
     def _check_ma_gv_uniq(self):
         for rec in self:
@@ -134,31 +201,42 @@ class GiangVien(models.Model):
         groups = [group_internal.id]
         if group_gv:
             groups.append(group_gv.id)
+        users = self.env['res.users'].sudo().with_context(active_test=False)
 
         for vals in vals_list:
+            login = users._datn_login_from_code(vals.get('ma_gv') or self.env.context.get('default_ma_gv'))
+            vals['ma_gv'] = login
             email = vals.get('email')
-            name = vals.get('ho_ten') or vals.get('ma_gv')
-            if not email and vals.get('ma_gv'):
-                email = f"gv_{vals.get('ma_gv').lower()}@ute.udn.vn"
+            if not email:
+                email = f"gv_{login.lower()}@ute.udn.vn"
                 vals['email'] = email
 
-            if not vals.get('user_id') and email:
-                user = self.env['res.users'].sudo().search([('login', '=', email)], limit=1)
-                if user:
+            if not vals.get('user_id') and not self.env.context.get('default_user_id'):
+                users._datn_check_login_available(login)
+                if users.search_count(['|', ('email', '=', email), ('login', '=', email)]):
                     raise ValidationError(_('Email đã có tài khoản. Hãy liên kết tài khoản hiện có trong hồ sơ.'))
-                user = self.env['res.users'].sudo().create({
-                    'name': name,
-                    'login': email,
+                user = users.create({
+                    'name': vals.get('ho_ten') or login,
+                    'login': login,
                     'email': email,
                     'password': secrets.token_urlsafe(24),
+                    'phone': vals.get('sdt'),
                     'groups_id': [(6, 0, groups)],
                 })
                 vals['user_id'] = user.id
-        return super().create(vals_list)
+        records = super().create(vals_list)
+        for rec in records:
+            rec.user_id.sudo().write({'name': rec.ho_ten, 'email': rec.email, 'phone': rec.sdt})
+            rec.user_id._datn_sync_profile_login(rec.ma_gv, 'quanly.sinhvien')
+        return records
 
     def write(self, vals):
         if not self.env.user.has_group('quanly_datn.group_datn_ban_chu_nhiem') and not set(vals).issubset({'sdt'}):
             raise AccessError(_('Giảng viên chỉ được sửa số điện thoại trong hồ sơ.'))
+        if 'user_id' in vals and not vals['user_id']:
+            raise ValidationError(_('Hồ sơ giảng viên phải có tài khoản liên kết.'))
+        if 'ma_gv' in vals:
+            vals = dict(vals, ma_gv=self.env['res.users']._datn_login_from_code(vals['ma_gv']))
         res = super().write(vals)
         for rec in self:
             if rec.user_id:
@@ -166,8 +244,11 @@ class GiangVien(models.Model):
                 if 'ho_ten' in vals:
                     user_vals['name'] = vals['ho_ten']
                 if 'email' in vals:
-                    user_vals['login'] = vals['email']
                     user_vals['email'] = vals['email']
+                if 'sdt' in vals:
+                    user_vals['phone'] = vals['sdt']
                 if user_vals:
                     rec.user_id.sudo().write(user_vals)
+                if 'ma_gv' in vals or 'user_id' in vals:
+                    rec.user_id._datn_sync_profile_login(rec.ma_gv, 'quanly.sinhvien')
         return res

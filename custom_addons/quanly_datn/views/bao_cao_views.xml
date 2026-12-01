@@ -21,24 +21,25 @@
                 <sheet>
                     <group>
                         <group>
-                            <field name="thu_tu" />
-                            <field name="ten_dot_bao_cao" />
-                            <field name="dot_do_an_id" />
+                            <field name="thu_tu" readonly="not ui_manager" />
+                            <field name="ten_dot_bao_cao" readonly="not ui_manager" />
+                            <field name="dot_do_an_id" readonly="not ui_manager" domain="[('trang_thai', '!=', 'ket_thuc')]" options="{'no_create': True}" />
                         </group>
                         <group>
-                            <field name="han_nop" />
-                            <field name="la_ban_cuoi" />
+                            <field name="han_nop" readonly="not ui_manager" />
+                            <field name="la_ban_cuoi" readonly="not ui_manager" />
                         </group>
                     </group>
                     <group string="Nội dung yêu cầu nộp">
-                        <field name="noi_dung_yeu_cau" nolabel="1" />
+                        <field name="noi_dung_yeu_cau" nolabel="1" readonly="not ui_manager" />
                     </group>
                     <notebook>
                         <page string="Danh sách bài nộp của sinh viên">
-                            <field name="bao_cao_ids" />
+                            <field name="bao_cao_ids" readonly="1" />
                         </page>
                     </notebook>
                 </sheet>
+                <field name="ui_manager" invisible="1" />
             </form>
         </field>
     </record>
@@ -76,8 +77,8 @@
                 <sheet>
                     <group>
                         <group string="Thông tin nộp bài">
-                            <field name="de_tai_id" readonly="id != False" />
-                            <field name="dot_bao_cao_id" readonly="id != False" domain="[('dot_do_an_id', '=', dot_do_an_id)]" />
+                            <field name="de_tai_id" readonly="id != False" domain="[('trang_thai', '=', 'dang_thuc_hien'), ('dot_do_an_id.trang_thai', '!=', 'ket_thuc')]" options="{'no_create': True}" />
+                            <field name="dot_bao_cao_id" readonly="id != False" domain="[('dot_do_an_id', '=', dot_do_an_id)]" options="{'no_create': True}" />
                             <field name="phien_ban" readonly="1" />
                             <field name="ngay_nop" />
                             <field name="nop_tre" />
@@ -85,14 +86,14 @@
                         <group string="Tệp báo cáo đính kèm">
                             <field name="ten_tep" readonly="id != False" />
                             <field name="file_bao_cao" filename="ten_tep" readonly="id != False" />
-                            <field name="url_tep" readonly="id != False" />
+                            <field name="url_tep" widget="url" readonly="1" invisible="not id" />
                         </group>
                     </group>
                     <group string="Phản hồi / Nhận xét của Giảng viên hướng dẫn">
                         <field name="phan_hoi_gvhd" nolabel="1" placeholder="Nhập ý kiến đánh giá tiến độ của sinh viên..." readonly="not ui_reviewer" />
                     </group>
                 </sheet>
-                <field name="dot_do_an_id" invisible="1"/>
+                <field name="dot_do_an_id" invisible="1" />
                 <field name="ui_manager" invisible="1" />
                 <field name="ui_reviewer" invisible="1" />
                 <field name="ui_owner" invisible="1" />
@@ -105,5 +106,5 @@
         <field name="view_mode">list,form</field>
     </record>
     <menuitem id="menu_baocao" name="Nộp báo cáo tiến độ" parent="menu_sub_de_tai_root" action="action_baocao" sequence="30" />
-    <menuitem id="menu_dotbaocao" name="Cấu hình đợt báo cáo" parent="menu_sub_de_tai_root" action="action_dotbaocao" sequence="40" />
+    <menuitem id="menu_dotbaocao" name="Cấu hình đợt báo cáo" parent="menu_sub_de_tai_root" action="action_dotbaocao" sequence="40" groups="quanly_datn.group_datn_ban_chu_nhiem" />
 </odoo>

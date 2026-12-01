@@ -19,7 +19,7 @@
         <field name="name">quanly.hoidong.calendar</field>
         <field name="model">quanly.hoidong</field>
         <field name="arch" type="xml">
-            <calendar string="Lịch bảo vệ đồ án tốt nghiệp" date_start="thoi_gian_bao_ve" color="chuyen_nganh_id" mode="month">
+            <calendar string="Lịch bảo vệ đồ án tốt nghiệp" date_start="thoi_gian_bao_ve" color="chuyen_nganh_id" mode="month" quick_create="0">
                 <field name="ten_hoi_dong" />
                 <field name="dia_diem" />
                 <field name="chuyen_nganh_id" />
@@ -32,35 +32,35 @@
         <field name="arch" type="xml">
             <form string="Hội đồng bảo vệ">
                 <header>
-                    <button name="action_chot_lich" type="object" string="Chốt lịch" groups="quanly_datn.group_datn_ban_chu_nhiem" invisible="trang_thai != 'du_thao'" class="btn-primary" />
-                    <button name="action_bat_dau_cham" type="object" string="Bắt đầu chấm / Tạo phiếu" groups="quanly_datn.group_datn_ban_chu_nhiem" invisible="trang_thai != 'da_chot_lich'" class="btn-primary" />
-                    <button name="action_hoan_thanh" type="object" string="Hoàn thành và khóa điểm" groups="quanly_datn.group_datn_ban_chu_nhiem" invisible="trang_thai != 'dang_cham'" confirm="Hoàn thành hội đồng và khóa điểm tất cả đề tài?" />
+                    <button name="action_chot_lich" type="object" string="Chốt lịch" groups="quanly_datn.group_datn_ban_chu_nhiem" invisible="not ui_manager or (trang_thai != 'du_thao')" class="btn-primary" />
+                    <button name="action_bat_dau_cham" type="object" string="Bắt đầu chấm / Tạo phiếu" groups="quanly_datn.group_datn_ban_chu_nhiem" invisible="not ui_manager or (trang_thai != 'da_chot_lich')" class="btn-primary" />
+                    <button name="action_hoan_thanh" type="object" string="Hoàn thành hội đồng" groups="quanly_datn.group_datn_ban_chu_nhiem" invisible="not ui_manager or (trang_thai != 'dang_cham')" confirm="Xác nhận mọi đề tài trong hội đồng đã bảo vệ xong?" />
                     <field name="trang_thai" widget="statusbar" statusbar_visible="du_thao,da_chot_lich,dang_cham,hoan_thanh" readonly="1" />
                 </header>
                 <sheet>
                     <div class="oe_title">
                         <label for="ma_hoi_dong" string="Mã hội đồng" />
                         <h1>
-                            <field name="ma_hoi_dong" placeholder="VD: HD_CNTT_01" />
+                            <field name="ma_hoi_dong" placeholder="VD: HD_CNTT_01" readonly="not ui_manager or trang_thai != 'du_thao'" />
                         </h1>
                         <label for="ten_hoi_dong" string="Tên hội đồng" />
                         <h2>
-                            <field name="ten_hoi_dong" placeholder="VD: Hội đồng bảo vệ ngành Công nghệ phần mềm đợt 1" />
+                            <field name="ten_hoi_dong" placeholder="VD: Hội đồng bảo vệ ngành Công nghệ phần mềm đợt 1" readonly="not ui_manager or trang_thai != 'du_thao'" />
                         </h2>
                     </div>
                     <group>
                         <group string="Kế hoạch bảo vệ">
-                            <field name="thoi_gian_bao_ve" readonly="trang_thai != 'du_thao'" />
-                            <field name="dia_diem" readonly="trang_thai != 'du_thao'" />
+                            <field name="thoi_gian_bao_ve" readonly="not ui_manager or trang_thai != 'du_thao'" />
+                            <field name="dia_diem" readonly="not ui_manager or trang_thai != 'du_thao'" />
                         </group>
                         <group string="Đơn vị tổ chức">
-                            <field name="chuyen_nganh_id" readonly="trang_thai != 'du_thao'" />
-                            <field name="dot_do_an_id" readonly="trang_thai != 'du_thao'" />
+                            <field name="chuyen_nganh_id" readonly="not ui_manager or trang_thai != 'du_thao'" />
+                            <field name="dot_do_an_id" readonly="not ui_manager or trang_thai != 'du_thao'" domain="[('trang_thai', '!=', 'ket_thuc')]" options="{'no_create': True}" />
                         </group>
                     </group>
                     <notebook>
                         <page string="Thành viên Hội đồng">
-                            <field name="thanh_vien_ids" readonly="trang_thai != 'du_thao'">
+                            <field name="thanh_vien_ids" readonly="not ui_manager or trang_thai != 'du_thao'">
                                 <list editable="bottom">
                                     <field name="giang_vien_id" />
                                     <field name="vai_tro" />
@@ -68,10 +68,11 @@
                             </field>
                         </page>
                         <page string="Danh sách Đề tài phân vào Hội đồng này">
-                            <field name="de_tai_ids" readonly="trang_thai != 'du_thao'" />
+                            <field name="de_tai_ids" readonly="not ui_manager or trang_thai != 'du_thao'" />
                         </page>
                     </notebook>
                 </sheet>
+                <field name="ui_manager" invisible="1" />
             </form>
         </field>
     </record>
@@ -84,7 +85,7 @@
         <field name="name">quanly.phieuchamdiem.list</field>
         <field name="model">quanly.phieuchamdiem</field>
         <field name="arch" type="xml">
-            <list string="Phiếu chấm điểm hội đồng">
+            <list string="Phiếu chấm điểm hội đồng" create="0" delete="0">
                 <field name="de_tai_id" />
                 <field name="giang_vien_id" />
                 <field name="vai_tro" />
@@ -99,7 +100,7 @@
         <field name="name">quanly.phieuchamdiem.form</field>
         <field name="model">quanly.phieuchamdiem</field>
         <field name="arch" type="xml">
-            <form string="Phiếu chấm điểm đồ án">
+            <form string="Phiếu chấm điểm đồ án" create="0" delete="0">
                 <header>
                     <button name="action_xac_nhan_diem" type="object" string="Xác nhận điểm" class="btn-primary" invisible="not ui_reviewer or da_khoa_diem or trang_thai != 'chua_cham'" />
                     <field name="trang_thai" widget="statusbar" statusbar_visible="chua_cham,da_cham" readonly="1" />
@@ -122,8 +123,8 @@
                         <field name="nhan_xet" nolabel="1" placeholder="Nhập nhận xét ưu/nhược điểm của đề tài và sinh viên..." readonly="not ui_reviewer or da_khoa_diem" />
                     </group>
                 </sheet>
-                <field name="hoi_dong_id" invisible="1"/>
-                <field name="da_khoa_diem" invisible="1"/>
+                <field name="hoi_dong_id" invisible="1" />
+                <field name="da_khoa_diem" invisible="1" />
                 <field name="ui_manager" invisible="1" />
                 <field name="ui_reviewer" invisible="1" />
                 <field name="ui_owner" invisible="1" />

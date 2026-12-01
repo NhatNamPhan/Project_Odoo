@@ -1,8 +1,9 @@
 # -*- coding: utf-8 -*-
 from odoo import models, fields, api, _
-from odoo.exceptions import AccessError, UserError
+from odoo.exceptions import AccessError, UserError, ValidationError
 
 class ThongBao(models.Model):
+    _inherit = 'quanly.ui.permissions'
     _name = 'quanly.thongbao'
     _description = 'Thông báo đợt đồ án'
     _rec_name = 'tieu_de'
@@ -42,6 +43,10 @@ class ThongBao(models.Model):
             users = record.dot_do_an_id.dang_ky_ids.filtered(
                 lambda dang_ky: dang_ky.trang_thai == 'da_duyet'
             ).mapped('sinh_vien_id.user_id')
+            topics = self.env['quanly.detai'].search([('dot_do_an_id', '=', record.dot_do_an_id.id)])
+            users |= topics.mapped('giang_vien_huong_dan_id.user_id')
+            users |= record.dot_do_an_id.hoi_dong_ids.mapped('thanh_vien_ids.giang_vien_id.user_id')
+            users = users.filtered('active')
             existing_users = record.nguoi_nhan_ids.mapped('nguoi_nhan_id')
             missing_users = users - existing_users
             if missing_users:
@@ -54,6 +59,8 @@ class ThongBao(models.Model):
                 ])
 
     def write(self, vals):
+        if set(vals) & {'nguoi_gui_id', 'ngay_tao'}:
+            raise UserError(_('Không được thay đổi người gửi hoặc thời gian gửi thông báo.'))
         if 'dot_do_an_id' in vals and any(record.nguoi_nhan_ids for record in self):
             raise UserError(_('Không thể đổi đợt đồ án sau khi thông báo đã có người nhận.'))
         result = super().write(vals)
@@ -86,6 +93,35 @@ class TepThongBao(models.Model):
     ten_tep = fields.Char(string='Tên tệp', required=True)
     file_dinh_kem = fields.Binary(string='File đính kèm')
     url_tep = fields.Char(string='URL tệp')
+
+    def _file_content_url(self):
+        self.ensure_one()
+        return f'/web/content?model=quanly.tepthongbao&id={self.id}&field=file_dinh_kem&filename_field=ten_tep&download=true'
+
+    @api.constrains('file_dinh_kem', 'url_tep')
+    def _check_file_source(self):
+        for rec in self.with_context(bin_size=True):
+            if not rec.file_dinh_kem and (not rec.url_tep or rec.url_tep == rec._file_content_url()):
+                raise ValidationError(_('Cần tải lên tệp thông báo hoặc nhập URL tệp.'))
+
+    def _sync_file_url(self):
+        for rec in self.with_context(bin_size=True):
+            if rec.file_dinh_kem and (not rec.url_tep or rec.url_tep.startswith('/web/content?model=quanly.tepthongbao&')) and rec.url_tep != rec._file_content_url():
+                super(TepThongBao, rec).write({'url_tep': rec._file_content_url()})
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        for vals in vals_list:
+            if not vals.get('file_dinh_kem') and not vals.get('url_tep'):
+                raise ValidationError(_('Cần tải lên tệp thông báo hoặc nhập URL tệp.'))
+        records = super().create(vals_list)
+        records._sync_file_url()
+        return records
+
+    def write(self, vals):
+        result = super().write(vals)
+        self._sync_file_url()
+        return result
 
 
 class NguoiNhanThongBao(models.Model):
@@ -133,6 +169,7 @@ class NguoiNhanThongBao(models.Model):
 
 
 class TinNhan(models.Model):
+    _inherit = 'quanly.ui.permissions'
     _name = 'quanly.tinnhan'
     _description = 'Tin nhắn trao đổi tiến độ đề tài'
     _rec_name = 'noi_dung'
@@ -158,6 +195,8 @@ class TinNhan(models.Model):
         return super().create(vals_list)
 
     def write(self, vals):
+        if set(vals) & {'de_tai_id', 'nguoi_gui_id', 'ngay_gui'}:
+            raise UserError(_('Không được thay đổi đề tài, người gửi hoặc thời gian gửi tin nhắn.'))
         if not self.env.user.has_group('quanly_datn.group_datn_ban_chu_nhiem'):
             if any(rec.nguoi_gui_id != self.env.user for rec in self) or not set(vals).issubset({'noi_dung'}):
                 raise AccessError(_('Bạn chỉ được sửa nội dung tin nhắn do mình gửi.'))

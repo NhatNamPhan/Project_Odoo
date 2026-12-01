@@ -5,17 +5,19 @@
 > **Sinh viên thực hiện:** Phan Hồ Nhật Nam  
 > **Mã số sinh viên:** 22115053122323 - Lớp: 22T3  
 > **Giảng viên hướng dẫn:** ThS. Nguyễn Thị Hà Quyên  
-> **Công nghệ sử dụng:** Python 3.12, TypeScript/JavaScript (OWL Framework), Odoo 18.0 ERP Framework, PostgreSQL 16, QWeb PDF Reporting.
+> **Công nghệ sử dụng:** Python, XML views, Odoo 18 và PostgreSQL 16. Giao diện sử dụng web client sẵn có của Odoo.
 
 ---
 
 ## 1. GIỚI THIỆU HỆ THỐNG
 
 Hệ thống cho phép số hóa toàn diện quy trình quản lý đồ án tốt nghiệp tại Khoa Công nghệ số:
-* **Ban Chủ nhiệm Khoa & Bộ môn:** Quản lý đợt đồ án theo từng học kỳ, duyệt danh sách đề tài đề xuất, tự động gợi ý và phân công giảng viên phản biện cân bằng tải, quản lý hội đồng và lịch bảo vệ trực quan trên Calendar view.
+* **Ban Chủ nhiệm Khoa & Bộ môn:** Tạo đợt từ danh sách học phần đã chốt ở trường, cấp tài khoản, duyệt đề xuất, giao đề tài và phân công GVHD, lập hội đồng và lịch bảo vệ.
 * **Giảng viên hướng dẫn:** Theo dõi tiến độ định kỳ, xem và nhận xét báo cáo của sinh viên, chấm điểm và xác nhận điều kiện bảo vệ.
-* **Hội đồng chấm thi:** Nhập phiếu chấm điểm trực quan cho từng đề tài, hệ thống tự động tính điểm trung bình và xuất phiếu chấm điểm chuẩn hóa.
-* **Sinh viên:** Đăng ký đề tài, nộp báo cáo định kỳ theo đợt, trao đổi với giảng viên và nộp hình ảnh sản phẩm demo lưu chiểu.
+* **Hội đồng chấm thi:** Xem báo cáo đề tài được phân công, nhập và xác nhận phiếu của mình; hệ thống tự tính điểm trung bình và tổng kết.
+* **Sinh viên:** Xem đợt có tên trong danh sách, chọn hoặc đề xuất đề tài, nộp báo cáo định kỳ, trao đổi với GVHD và nộp hình ảnh sản phẩm lưu chiểu.
+
+Tự động phân công phản biện và xuất phiếu PDF QWeb chưa được triển khai.
 
 ---
 
@@ -54,12 +56,45 @@ Project_Odoo/
         │   ├── de_tai_views.xml
         │   ├── bao_cao_views.xml
         │   └── hoi_dong_views.xml
-        ├── reports/                # Mẫu xuất báo cáo QWeb PDF
-        ├── wizard/                 # Popup chức năng (phân công phản biện, khóa điểm)
-        └── static/                 # Tài nguyên tĩnh (CSS, JS, Icon)
+        ├── reports/                # Khung trống, chưa có báo cáo QWeb
+        ├── wizard/                 # Hộp thoại thêm sinh viên từ danh sách học phần
+        └── static/                 # Biểu tượng module
 ```
 
 ---
+
+### Ánh xạ ERD v11 khi triển khai bằng Odoo
+
+ERD trong PDF mô tả nghiệp vụ. Database chạy được tạo bởi ORM từ `custom_addons/quanly_datn/models/`; `database/database_schema_postgres.sql` là lược đồ logic tham chiếu, không được ứng dụng dùng làm migration. Các bảng Odoo dùng khóa `id` số nguyên và có thêm trường kiểm toán; mã sinh viên, mã giảng viên, mã đợt, mã đề tài vẫn là mã nghiệp vụ duy nhất.
+
+| Thực thể ERD | Bảng triển khai |
+| --- | --- |
+| VAITRO | `res_groups`; vai trò nghiệp vụ chính ở `res_users.datn_role` |
+| NGUOIDUNG | `res_users` và thông tin liên hệ ở `res_partner` |
+| CHUYENNGANH | `quanly_chuyennganh` |
+| LOPSINHHOAT | `quanly_lopsinhhoat` |
+| SINHVIEN | `quanly_sinhvien` |
+| GIANGVIEN | `quanly_giangvien` |
+| DOTDOAN | `quanly_dotdoan` |
+| DOTBAOCAO | `quanly_dotbaocao` |
+| DANGKY | `quanly_dangky` |
+| NGANHANGDETAI | `quanly_nganhangdetai` |
+| DETAI | `quanly_detai` |
+| BAOCAO | `quanly_baocao` |
+| HINHANHDETAI | `quanly_hinhanhdetai` |
+| HOIDONG | `quanly_hoidong` |
+| HOIDONGGIANGVIEN | `quanly_hoidonggiangvien` |
+| PHIEUCHAMDIEM | `quanly_phieuchamdiem` |
+| TINNHAN | `quanly_tinnhan` |
+| THONGBAO | `quanly_thongbao` |
+| TEPTHONGBAO | `quanly_tepthongbao` |
+| NGUOINHANTHONGBAO | `quanly_nguoinhanthongbao` |
+
+Từ `18.0.1.12.0`, tài khoản liên kết của SV/GV và nguồn ngân hàng của đề tài chính thức là khóa ngoại bắt buộc, có `ON DELETE RESTRICT`. Tài khoản ĐATN phải có email; khóa email chuẩn hóa chữ thường và khoảng trắng được ràng buộc duy nhất ở PostgreSQL. Thông tin liên hệ trên hồ sơ là bản đồng bộ với tài khoản. Vai trò chính ưu tiên BCN, rồi Giảng viên, rồi Sinh viên; BCN vẫn kế thừa nhóm Giảng viên của Odoo, còn Sinh viên không được kiêm nhóm cán bộ. Tài khoản hệ thống OdooBot không đại diện người dùng nghiệp vụ.
+
+Tệp tải lên nằm trong `ir_attachment`/filestore. URL báo cáo được tính tự động từ bản ghi và tệp, không nhập tay; quyền tải vẫn theo quyền đọc bản ghi. Ảnh và tệp thông báo phải có tệp hoặc URL; khi tải tệp, hệ thống tự tạo URL. Đây là điều chỉnh lưu trữ theo Odoo, nên trường URL tính toán không dùng `NOT NULL` như cột nhập tay trong lược đồ tham chiếu. `de_tai_chon_id` lưu lựa chọn trước khi giao đề tài; `diem_gvhd_da_nhap` phân biệt điểm 0 đã nhập với chưa nhập.
+
+Migration `18.0.1.12.0` đồng bộ liên hệ cũ, nối nguồn ngân hàng còn thiếu và tạo URL cho báo cáo. Nếu không tìm được một nguồn duy nhất phù hợp, migration đưa bản sao thông tin đề tài cũ vào nguồn Khoa, ghi rõ là dữ liệu chuyển đổi không xác định người đề xuất ban đầu. Migration không đổi điểm, trạng thái bảo vệ, giảng viên hướng dẫn, tên đăng nhập hoặc mật khẩu.
 
 ## 3. HƯỚNG DẪN CÀI ĐẶT & CHẠY HỆ THỐNG
 
@@ -93,16 +128,23 @@ Project_Odoo/
 
 ## 4. KIỂM TRA NGHIỆP VỤ
 
-Các nút điều hành đợt: **Mở đăng ký → Đóng đăng ký / Bắt đầu thực hiện → Bắt đầu bảo vệ → Kết thúc đợt** (BCN).
+Sinh viên nhập mã sinh viên, giảng viên nhập mã giảng viên; Admin dùng tên đăng nhập hiện tại. Khi mở địa chỉ gốc, sinh viên vào **Sinh viên tham gia**, còn BCN và giảng viên vào **Đề tài tốt nghiệp**. Đường dẫn trực tiếp vẫn mở đúng bản ghi hoặc ứng dụng được yêu cầu.
+
+Đăng ký lớp học phần thực hiện trên cổng của trường. Sau khi chốt danh sách, BCN tạo đợt, bấm **Thêm sinh viên tham gia** và chọn các sinh viên đã đăng ký học phần. Chỉ sinh viên có tên trong danh sách Khoa đã thêm mới thấy đợt trong **Đợt đồ án của tôi**. Tạo hồ sơ ở **Tổ Chức & Người Dùng → Sinh viên / Giảng viên** để Odoo tạo tài khoản theo mã hồ sơ. Email dùng để liên hệ. Cơ sở dữ liệu demo có thể cấu hình mật khẩu tạm chung cho sinh viên qua tham số quản trị `quanly_datn.student_initial_password`. Khi tham số để trống, Odoo tạo mật khẩu ngẫu nhiên và quản trị viên đặt lại trước khi bàn giao. Có thể dùng hồ sơ đã có khi sinh viên tham gia đợt khác.
+
+Giảng viên gửi đề xuất ở **Ngân hàng đề tài**, BCN duyệt rồi bấm **Mở chọn đề tài**. Sinh viên mở **Đợt đồ án của tôi** và chọn giữa hai nhánh. Với đề tài có sẵn, mở ngân hàng và bấm **Chọn đề tài** trên đề tài đã duyệt đúng chuyên ngành. Chính giảng viên đề xuất sẽ hướng dẫn. Với đề xuất riêng, bấm **Tự đề xuất đề tài**; lựa chọn chuyển sang **Chờ duyệt đề xuất** và tự thành **Chờ giao đề tài** sau khi BCN duyệt. BCN mở **Giao đề tài**, nhập mã và chọn GVHD đúng chuyên ngành nếu là đề xuất của sinh viên. Nếu nhiều sinh viên chọn cùng một đề tài chung, BCN chọn một người nhận; những sinh viên còn lại sẽ thấy **Cần chọn lại**. Bấm **Bắt đầu thực hiện** sau khi giao đủ đề tài.
 GVHD duyệt báo cáo bằng **Đạt yêu cầu / Yêu cầu sửa và nộp lại / Không đạt**; sinh viên tạo bài nộp mới khi cần sửa.
-Sau khi GVHD xác nhận bảo vệ, BCN lập hội đồng và thực hiện **Chốt lịch → Bắt đầu chấm / Tạo phiếu → Hoàn thành và khóa điểm**.
+Sau khi GVHD xác nhận bảo vệ, đề tài ở **Đủ điều kiện chờ bảo vệ**. BCN lập hội đồng và thực hiện **Chốt lịch → Bắt đầu chấm / Tạo phiếu**.
 Trước khi bắt đầu chấm, BCN chuyển đợt sang **Giai đoạn bảo vệ**. GVHD lưu điểm hướng dẫn; với điểm 0, dùng **Xác nhận điểm GVHD** để phân biệt với điểm mặc định chưa nhập.
-Mỗi thành viên mở phiếu của mình và bấm **Xác nhận điểm**. Chỉ hoàn thành khi đủ phiếu đã chấm của mọi thành viên cho từng đề tài.
+Mỗi thành viên mở phiếu của mình và bấm **Xác nhận điểm**. Khi đủ phiếu xác nhận của mọi thành viên và đã có điểm GVHD, đề tài đó tự chuyển **Đã bảo vệ xong**, khóa điểm và công bố điểm trung bình/tổng kết/xếp loại. Không phải chờ các đề tài khác. BCN dùng **Hoàn thành hội đồng** khi tất cả đề tài đã xong.
 Nếu bị từ chối bảo vệ, GVHD dùng **Cho phép bổ sung báo cáo** để sinh viên tiếp tục làm bài.
 Sau bảo vệ, sinh viên cập nhật link mã nguồn và nộp ảnh tại **Thư viện ảnh Showcase**; BCN bấm **Xác nhận lưu chiểu** trên đề tài.
 Chỉ kết thúc đợt khi đã xử lý đăng ký, hoàn thành hội đồng và xử lý xong đề tài/lưu chiểu. Dữ liệu nghiệp vụ của đợt kết thúc và sản phẩm đã lưu chiểu không được ghi đè.
 
 Các trường điểm, phân công và hồ sơ hiển thị quyền sửa theo vai trò. Không đổi thành viên khi đã có phiếu chấm, không đổi trọng số của đợt đã có điểm khóa.
+Phiếu đã xác nhận không được sửa hoặc hủy xác nhận, kể cả khi các thành viên khác chưa chấm xong. Chỉ GVHD được xác nhận điều kiện bảo vệ; BCN không thấy nút xác nhận thay GVHD. Thông báo theo đợt đồng bộ sinh viên đã duyệt, GVHD và thành viên hội đồng liên quan.
+
+Khi sinh viên hủy học phần, BCN mở đợt → **Sinh viên tham gia → Hủy tham gia đợt**. Thao tác này chỉ dọn dữ liệu trong đợt đó và giữ tài khoản. Nếu xóa toàn bộ hồ sơ tại **Sinh viên → Actions → Delete**, các đăng ký và đề tài chưa có điểm được dọn trước, tài khoản sinh viên bị vô hiệu hóa. Đề tài do giảng viên đề xuất được trả về ngân hàng. Đề tài đã có điểm (kể cả điểm 0), đã chốt lịch bảo vệ hoặc thuộc đợt kết thúc được giữ để bảo toàn hồ sơ học tập; xóa cả nhóm sẽ bị chặn toàn bộ nếu có một hồ sơ không đủ điều kiện.
 
 Sau khi cài module vào một database thử nghiệm riêng, chạy dữ liệu mẫu rồi kiểm tra các luồng đăng ký, bảo vệ, chấm điểm và phân quyền:
 
@@ -110,9 +152,11 @@ Sau khi cài module vào một database thử nghiệm riêng, chạy dữ liệ
 docker compose exec -T web bash -c "odoo shell -d TEN_DATABASE_THU < /mnt/extra-addons/quanly_datn/data/generate_sample_data.py"
 docker compose exec -T web bash -c "odoo shell -d TEN_DATABASE_THU < /mnt/extra-addons/quanly_datn/data/check_workflow.py"
 docker compose exec -T web bash -c "odoo shell -d TEN_DATABASE_THU < /mnt/extra-addons/quanly_datn/data/check_full_cycle.py"
+docker compose exec -T web bash -c "odoo shell -d TEN_DATABASE_THU < /mnt/extra-addons/quanly_datn/data/check_defense_completion.py"
+docker compose exec -T web bash -c "odoo shell -d TEN_DATABASE_THU < /mnt/extra-addons/quanly_datn/data/check_actor_ui.py"
 ```
 
-Script kiểm tra không gọi `commit`, nên các thay đổi trong lúc kiểm tra được rollback khi thoát Odoo shell. Dữ liệu mẫu dùng mật khẩu đơn giản chỉ dành cho database thử nghiệm. Tài khoản tạo từ giao diện có mật khẩu ngẫu nhiên; quản trị viên cần đặt lại mật khẩu trước khi bàn giao tài khoản.
+Script kiểm tra không gọi `commit`, nên các thay đổi trong lúc kiểm tra được rollback khi thoát Odoo shell. Dữ liệu mẫu và mật khẩu tạm chung chỉ dành cho database thử nghiệm.
 
 ## 5. QUY CHUẨN COMMIT GIT
 

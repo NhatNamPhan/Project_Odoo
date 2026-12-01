@@ -5,6 +5,18 @@
     <record id="rule_bcn_all_giangvien" model="ir.rule"><field name="name">BCN: all lecturers</field><field name="model_id" ref="model_quanly_giangvien"/><field name="groups" eval="[(4, ref('group_datn_ban_chu_nhiem'))]"/><field name="domain_force">[(1, '=', 1)]</field></record>
     <record id="rule_bcn_all_sinhvien" model="ir.rule"><field name="name">BCN: all students</field><field name="model_id" ref="model_quanly_sinhvien"/><field name="groups" eval="[(4, ref('group_datn_ban_chu_nhiem'))]"/><field name="domain_force">[(1, '=', 1)]</field></record>
     <record id="rule_bcn_all_dangky" model="ir.rule"><field name="name">BCN: all registrations</field><field name="model_id" ref="model_quanly_dangky"/><field name="groups" eval="[(4, ref('group_datn_ban_chu_nhiem'))]"/><field name="domain_force">[(1, '=', 1)]</field></record>
+    <record id="rule_sv_assigned_batch" model="ir.rule">
+        <field name="name">Sinh viên: đợt có tên trong danh sách</field>
+        <field name="model_id" ref="model_quanly_dotdoan"/>
+        <field name="groups" eval="[(4, ref('group_datn_sinh_vien'))]"/>
+        <field name="domain_force">[('dang_ky_ids', 'any', [('sinh_vien_id.user_id', '=', user.id), ('trang_thai', '=', 'da_duyet')])]</field>
+    </record>
+    <record id="rule_sv_own_dangky" model="ir.rule">
+        <field name="name">Sinh viên: danh sách học phần của mình</field>
+        <field name="model_id" ref="model_quanly_dangky"/>
+        <field name="groups" eval="[(4, ref('group_datn_sinh_vien'))]"/>
+        <field name="domain_force">[('sinh_vien_id.user_id', '=', user.id), ('trang_thai', '=', 'da_duyet')]</field>
+    </record>
     <record id="rule_bcn_all_nganhang" model="ir.rule"><field name="name">BCN: all topic proposals</field><field name="model_id" ref="model_quanly_nganhangdetai"/><field name="groups" eval="[(4, ref('group_datn_ban_chu_nhiem'))]"/><field name="domain_force">[(1, '=', 1)]</field></record>
     <record id="rule_bcn_all_detai" model="ir.rule"><field name="name">BCN: all theses</field><field name="model_id" ref="model_quanly_detai"/><field name="groups" eval="[(4, ref('group_datn_ban_chu_nhiem'))]"/><field name="domain_force">[(1, '=', 1)]</field></record>
     <record id="rule_bcn_all_hinhanh" model="ir.rule"><field name="name">BCN: all thesis images</field><field name="model_id" ref="model_quanly_hinhanhdetai"/><field name="groups" eval="[(4, ref('group_datn_ban_chu_nhiem'))]"/><field name="domain_force">[(1, '=', 1)]</field></record>
@@ -18,7 +30,6 @@
     <!-- Students only access records that belong to their own profile or thesis. -->
     <record id="rule_sv_view_all_giangvien" model="ir.rule"><field name="name">Student: view all lecturers</field><field name="model_id" ref="model_quanly_giangvien"/><field name="groups" eval="[(4, ref('group_datn_sinh_vien'))]"/><field name="domain_force">[(1, '=', 1)]</field><field name="perm_write" eval="False"/><field name="perm_create" eval="False"/><field name="perm_unlink" eval="False"/></record>
     <record id="rule_sv_own_profile" model="ir.rule"><field name="name">Student: own profile</field><field name="model_id" ref="model_quanly_sinhvien"/><field name="groups" eval="[(4, ref('group_datn_sinh_vien'))]"/><field name="domain_force">[('user_id', '=', user.id)]</field></record>
-    <record id="rule_sv_own_dangky" model="ir.rule"><field name="name">Student: own registrations</field><field name="model_id" ref="model_quanly_dangky"/><field name="groups" eval="[(4, ref('group_datn_sinh_vien'))]"/><field name="domain_force">[('sinh_vien_id.user_id', '=', user.id)]</field></record>
     <record id="rule_sv_own_detai" model="ir.rule"><field name="name">Student: own thesis</field><field name="model_id" ref="model_quanly_detai"/><field name="groups" eval="[(4, ref('group_datn_sinh_vien'))]"/><field name="domain_force">[('sinh_vien_id.user_id', '=', user.id)]</field></record>
     <record id="rule_sv_own_hinhanh" model="ir.rule"><field name="name">Student: own thesis images</field><field name="model_id" ref="model_quanly_hinhanhdetai"/><field name="groups" eval="[(4, ref('group_datn_sinh_vien'))]"/><field name="domain_force">[('de_tai_id.sinh_vien_id.user_id', '=', user.id)]</field></record>
     <record id="rule_sv_own_baocao" model="ir.rule"><field name="name">Student: own reports</field><field name="model_id" ref="model_quanly_baocao"/><field name="groups" eval="[(4, ref('group_datn_sinh_vien'))]"/><field name="domain_force">[('de_tai_id.sinh_vien_id.user_id', '=', user.id)]</field></record>
@@ -33,11 +44,47 @@
     <record id="rule_gv_view_all_sinhvien" model="ir.rule"><field name="name">Lecturer: view all students</field><field name="model_id" ref="model_quanly_sinhvien"/><field name="groups" eval="[(4, ref('group_datn_giang_vien'))]"/><field name="domain_force">[(1, '=', 1)]</field><field name="perm_write" eval="False"/><field name="perm_create" eval="False"/><field name="perm_unlink" eval="False"/></record>
     <record id="rule_gv_own_profile" model="ir.rule"><field name="name">Lecturer: own profile</field><field name="model_id" ref="model_quanly_giangvien"/><field name="groups" eval="[(4, ref('group_datn_giang_vien'))]"/><field name="domain_force">[('user_id', '=', user.id)]</field></record>
     <record id="rule_gv_assigned_detai" model="ir.rule"><field name="name">Lecturer: supervised or council thesis</field><field name="model_id" ref="model_quanly_detai"/><field name="groups" eval="[(4, ref('group_datn_giang_vien'))]"/><field name="domain_force">['|', ('giang_vien_huong_dan_id.user_id', '=', user.id), ('hoi_dong_id.thanh_vien_ids.giang_vien_id.user_id', '=', user.id)]</field></record>
-    <record id="rule_gv_supervised_hinhanh" model="ir.rule"><field name="name">Lecturer: supervised thesis images</field><field name="model_id" ref="model_quanly_hinhanhdetai"/><field name="groups" eval="[(4, ref('group_datn_giang_vien'))]"/><field name="domain_force">[('de_tai_id.giang_vien_huong_dan_id.user_id', '=', user.id)]</field></record>
-    <record id="rule_gv_supervised_baocao" model="ir.rule"><field name="name">Lecturer: supervised reports</field><field name="model_id" ref="model_quanly_baocao"/><field name="groups" eval="[(4, ref('group_datn_giang_vien'))]"/><field name="domain_force">[('de_tai_id.giang_vien_huong_dan_id.user_id', '=', user.id)]</field></record>
+    <record id="rule_gv_supervised_hinhanh" model="ir.rule"><field name="name">Lecturer: supervised or council thesis images</field><field name="model_id" ref="model_quanly_hinhanhdetai"/><field name="groups" eval="[(4, ref('group_datn_giang_vien'))]"/><field name="domain_force">['|', ('de_tai_id.giang_vien_huong_dan_id.user_id', '=', user.id), ('de_tai_id.hoi_dong_id.thanh_vien_ids.giang_vien_id.user_id', '=', user.id)]</field></record>
+    <record id="rule_gv_supervised_baocao" model="ir.rule"><field name="name">Lecturer: supervised or council reports</field><field name="model_id" ref="model_quanly_baocao"/><field name="groups" eval="[(4, ref('group_datn_giang_vien'))]"/><field name="domain_force">['|', ('de_tai_id.giang_vien_huong_dan_id.user_id', '=', user.id), ('de_tai_id.hoi_dong_id.thanh_vien_ids.giang_vien_id.user_id', '=', user.id)]</field></record>
     <record id="rule_gv_own_phieu" model="ir.rule"><field name="name">Lecturer: own score sheets</field><field name="model_id" ref="model_quanly_phieuchamdiem"/><field name="groups" eval="[(4, ref('group_datn_giang_vien'))]"/><field name="domain_force">[('hoi_dong_giang_vien_id.giang_vien_id.user_id', '=', user.id)]</field></record>
     <record id="rule_gv_assigned_tinnhan" model="ir.rule"><field name="name">Lecturer: supervised thesis messages</field><field name="model_id" ref="model_quanly_tinnhan"/><field name="groups" eval="[(4, ref('group_datn_giang_vien'))]"/><field name="domain_force">[('de_tai_id.giang_vien_huong_dan_id.user_id', '=', user.id)]</field></record>
     <record id="rule_gv_own_thongbao" model="ir.rule"><field name="name">Lecturer: received announcements</field><field name="model_id" ref="model_quanly_thongbao"/><field name="groups" eval="[(4, ref('group_datn_giang_vien'))]"/><field name="domain_force">[('nguoi_nhan_ids.nguoi_nhan_id', '=', user.id)]</field><field name="perm_write" eval="False"/><field name="perm_create" eval="False"/><field name="perm_unlink" eval="False"/></record>
     <record id="rule_gv_own_tep_thongbao" model="ir.rule"><field name="name">Lecturer: received announcement attachments</field><field name="model_id" ref="model_quanly_tepthongbao"/><field name="groups" eval="[(4, ref('group_datn_giang_vien'))]"/><field name="domain_force">[('thong_bao_id.nguoi_nhan_ids.nguoi_nhan_id', '=', user.id)]</field><field name="perm_write" eval="False"/><field name="perm_create" eval="False"/><field name="perm_unlink" eval="False"/></record>
     <record id="rule_gv_own_nguoi_nhan_thongbao" model="ir.rule"><field name="name">Lecturer: own announcement recipient record</field><field name="model_id" ref="model_quanly_nguoinhanthongbao"/><field name="groups" eval="[(4, ref('group_datn_giang_vien'))]"/><field name="domain_force">[('nguoi_nhan_id', '=', user.id)]</field><field name="perm_create" eval="False"/><field name="perm_unlink" eval="False"/></record>
+    <record id="rule_bcn_all_hoidong" model="ir.rule"><field name="name">BCN: all councils</field><field name="model_id" ref="model_quanly_hoidong"/><field name="groups" eval="[(4, ref('group_datn_ban_chu_nhiem'))]"/><field name="domain_force">[(1, '=', 1)]</field></record>
+    <record id="rule_bcn_all_members" model="ir.rule"><field name="name">BCN: all council members</field><field name="model_id" ref="model_quanly_hoidonggiangvien"/><field name="groups" eval="[(4, ref('group_datn_ban_chu_nhiem'))]"/><field name="domain_force">[(1, '=', 1)]</field></record>
+    <record id="rule_sv_own_hoidong" model="ir.rule"><field name="name">Student: assigned councils</field><field name="model_id" ref="model_quanly_hoidong"/><field name="groups" eval="[(4, ref('group_datn_sinh_vien'))]"/><field name="domain_force">[('de_tai_ids.sinh_vien_id.user_id', '=', user.id)]</field></record>
+    <record id="rule_sv_own_members" model="ir.rule"><field name="name">Student: assigned council members</field><field name="model_id" ref="model_quanly_hoidonggiangvien"/><field name="groups" eval="[(4, ref('group_datn_sinh_vien'))]"/><field name="domain_force">[('hoi_dong_id.de_tai_ids.sinh_vien_id.user_id', '=', user.id)]</field></record>
+    <record id="rule_gv_assigned_hoidong" model="ir.rule"><field name="name">Lecturer: assigned or supervised councils</field><field name="model_id" ref="model_quanly_hoidong"/><field name="groups" eval="[(4, ref('group_datn_giang_vien'))]"/><field name="domain_force">['|', ('thanh_vien_ids.giang_vien_id.user_id', '=', user.id), ('de_tai_ids.giang_vien_huong_dan_id.user_id', '=', user.id)]</field></record>
+    <record id="rule_gv_assigned_members" model="ir.rule"><field name="name">Lecturer: assigned or supervised council members</field><field name="model_id" ref="model_quanly_hoidonggiangvien"/><field name="groups" eval="[(4, ref('group_datn_giang_vien'))]"/><field name="domain_force">['|', ('hoi_dong_id.thanh_vien_ids.giang_vien_id.user_id', '=', user.id), ('hoi_dong_id.de_tai_ids.giang_vien_huong_dan_id.user_id', '=', user.id)]</field></record>
+    <record id="rule_sv_own_proposals" model="ir.rule">
+        <field name="name">Sinh viên: đề xuất của mình</field>
+        <field name="model_id" ref="model_quanly_nganhangdetai"/>
+        <field name="groups" eval="[(4, ref('group_datn_sinh_vien'))]"/>
+        <field name="domain_force">[('sinh_vien_de_xuat_id.user_id', '=', user.id), ('dot_do_an_id.dang_ky_ids', 'any', [('sinh_vien_id.user_id', '=', user.id), ('trang_thai', '=', 'da_duyet')])]</field>
+    </record>
+    <record id="rule_sv_available_proposals" model="ir.rule">
+        <field name="name">Sinh viên: đề tài chung đã duyệt đúng đợt và chuyên ngành</field>
+        <field name="model_id" ref="model_quanly_nganhangdetai"/>
+        <field name="groups" eval="[(4, ref('group_datn_sinh_vien'))]"/>
+        <field name="domain_force">[('loai_de_tai', '!=', 'sv_de_xuat'), ('trang_thai', 'in', ['da_duyet', 'da_chon']), ('chuyen_nganh_id', 'in', user.env['quanly.sinhvien'].sudo().search([('user_id', '=', user.id)]).mapped('chuyen_nganh_id').ids), ('dot_do_an_id.dang_ky_ids', 'any', [('sinh_vien_id.user_id', '=', user.id), ('trang_thai', '=', 'da_duyet')])]</field>
+        <field name="perm_write" eval="False"/>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+    </record>
+    <record id="rule_gv_own_proposals" model="ir.rule">
+        <field name="name">Giảng viên: đề xuất của mình</field>
+        <field name="model_id" ref="model_quanly_nganhangdetai"/>
+        <field name="groups" eval="[(4, ref('group_datn_giang_vien'))]"/>
+        <field name="domain_force">[('giang_vien_de_xuat_id.user_id', '=', user.id)]</field>
+    </record>
+    <record id="rule_gv_assigned_proposal" model="ir.rule">
+        <field name="name">Giảng viên: nguồn của đề tài được phân công</field>
+        <field name="model_id" ref="model_quanly_nganhangdetai"/>
+        <field name="groups" eval="[(4, ref('group_datn_giang_vien'))]"/>
+        <field name="domain_force">[('de_tai_ids', 'any', ['|', ('giang_vien_huong_dan_id.user_id', '=', user.id), ('hoi_dong_id.thanh_vien_ids.giang_vien_id.user_id', '=', user.id)])]</field>
+        <field name="perm_write" eval="False"/>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+    </record>
 </odoo>
