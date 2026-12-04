@@ -5,7 +5,7 @@
         <field name="model">quanly.detai</field>
         <field name="arch" type="xml">
             <list string="Danh sách đề tài">
-                <field name="ma_de_tai" />
+                <field name="ma_de_tai" readonly="1" />
                 <field name="ten_de_tai" />
                 <field name="sinh_vien_id" />
                 <field name="giang_vien_huong_dan_id" />
@@ -35,7 +35,7 @@
                     <div class="oe_title">
                         <label for="ma_de_tai" string="Mã đề tài" />
                         <h1>
-                            <field name="ma_de_tai" placeholder="VD: DT2026_01" readonly="not ui_manager" />
+                            <field name="ma_de_tai" readonly="1" />
                         </h1>
                         <label for="ten_de_tai" string="Tên đề tài" />
                         <h2>

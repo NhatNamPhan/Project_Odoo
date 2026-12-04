@@ -4,13 +4,14 @@ Run in odoo shell. No commit: all changes roll back on exit.
 """
 import base64
 from odoo.exceptions import AccessError, UserError
+from odoo.addons.quanly_datn.data.test_dataset_support import actor_code
 
 assert env.cr.dbname != 'datn_db', 'Run deletion checks on a database copy.'
 manager = env.ref('base.user_admin')
 students_model = env['quanly.sinhvien'].with_user(manager)
 roster_model = env['quanly.dangky'].with_user(manager)
 bank = env['quanly.nganhangdetai'].with_user(manager)
-supervisor = env['quanly.giangvien'].search([('ma_gv', '=', 'GV01')], limit=1)
+supervisor = env['quanly.giangvien'].search([('ma_gv', '=', actor_code(env, 'teacher'))], limit=1)
 assert supervisor
 
 
@@ -25,7 +26,7 @@ def denied(error, operation):
 
 # Reproduce the exact three-record bulk deletion reported by the user.
 reported = students_model.search([('ma_sv', 'in', [
-    '22115053122424', '22115053122121', '22115053122020',
+    *(['23115053100018', '23115053200018', '23115053300020'] if env.ref('quanly_datn_test.batch_selection', raise_if_not_found=False) else ['22115053122424', '22115053122121', '22115053122020']),
 ])])
 assert len(reported) == 3
 with env.cr.savepoint() as reproduction:
@@ -57,7 +58,7 @@ a, b, c = profiles
 account_a, account_b, account_c = profiles.mapped('user_id')
 batch_model = env['quanly.dotdoan'].with_user(manager)
 batch, other_batch = batch_model.create([
-    {'ma_dot': 'TEST_WITHDRAW_' + code, 'ten_dot': 'Withdrawal ' + code, 'nien_khoa': '2026'}
+    {'ten_dot': 'Withdrawal ' + code, 'nien_khoa': '2026'}
     for code in ('MAIN', 'OTHER')
 ])
 row_a, row_b = roster_model.create([
@@ -82,10 +83,10 @@ with env.cr.savepoint() as pending:
 personal.with_user(manager).action_duyet()
 topic_a = env['quanly.detai'].with_user(manager).with_context(
     **row_a.action_giao_de_tai()['context']
-).create({'ma_de_tai': 'TEST_WITHDRAW_A'})
+).create({})
 topic_b = env['quanly.detai'].with_user(manager).with_context(
     **row_b.action_giao_de_tai()['context']
-).create({'ma_de_tai': 'TEST_WITHDRAW_B', 'giang_vien_huong_dan_id': supervisor.id})
+).create({'giang_vien_huong_dan_id': supervisor.id})
 batch.action_bat_dau_thuc_hien()
 period = env['quanly.dotbaocao'].with_user(manager).create({
     'dot_do_an_id': batch.id, 'ten_dot_bao_cao': 'Progress', 'han_nop': '2026-12-01',

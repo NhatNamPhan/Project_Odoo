@@ -3,14 +3,18 @@ from odoo import models, fields, api, _
 from odoo.exceptions import AccessError, ValidationError, UserError
 
 class HoiDong(models.Model):
-    _inherit = 'quanly.ui.permissions'
+    _inherit = ['quanly.ui.permissions', 'quanly.auto.code']
     _name = 'quanly.hoidong'
     _description = 'Hội đồng chấm bảo vệ đồ án tốt nghiệp'
     _rec_name = 'ten_hoi_dong'
 
     dot_do_an_id = fields.Many2one('quanly.dotdoan', string='Đợt đồ án', required=True)
     chuyen_nganh_id = fields.Many2one('quanly.chuyennganh', string='Chuyên ngành', required=True)
-    ma_hoi_dong = fields.Char(string='Mã hội đồng', required=True, copy=False)
+    _datn_auto_code_field = 'ma_hoi_dong'
+    _datn_code_sequence_xmlid = 'quanly_datn.seq_hoidong'
+    _datn_fixed_code_fields = ('ma_hoi_dong',)
+
+    ma_hoi_dong = fields.Char(string='Mã hội đồng', required=True, readonly=True, copy=False, default=lambda self: _('Tự động khi lưu'))
     ten_hoi_dong = fields.Char(string='Tên hội đồng', required=True)
 
     thoi_gian_bao_ve = fields.Datetime(string='Thời gian bắt đầu bảo vệ', required=True)

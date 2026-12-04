@@ -5,7 +5,7 @@
         <field name="model">quanly.chuyennganh</field>
         <field name="arch" type="xml">
             <list string="Danh sách chuyên ngành">
-                <field name="ma_chuyen_nganh" />
+                <field name="ma_chuyen_nganh" readonly="id != False" />
                 <field name="ten_chuyen_nganh" />
                 <field name="mo_ta" />
             </list>
@@ -19,7 +19,7 @@
                 <sheet>
                     <group>
                         <group>
-                            <field name="ma_chuyen_nganh" />
+                            <field name="ma_chuyen_nganh" readonly="id != False" />
                             <field name="ten_chuyen_nganh" />
                         </group>
                         <group>
@@ -30,7 +30,7 @@
                         <page string="Danh sách Lớp sinh hoạt">
                             <field name="lop_ids" readonly="1">
                                 <list>
-                                    <field name="ma_lop" />
+                                    <field name="ma_lop" readonly="id != False" />
                                     <field name="ten_lop" />
                                     <field name="nien_khoa" />
                                 </list>
@@ -39,7 +39,7 @@
                         <page string="Danh sách Giảng viên">
                             <field name="giang_vien_ids" readonly="1">
                                 <list editable="bottom">
-                                    <field name="ma_gv" />
+                                    <field name="ma_gv" readonly="id != False" />
                                     <field name="ho_ten" />
                                     <field name="hoc_ham_hoc_vi" />
                                     <field name="email" />
@@ -63,7 +63,7 @@
         <field name="model">quanly.lopsinhhoat</field>
         <field name="arch" type="xml">
             <list string="Lớp sinh hoạt">
-                <field name="ma_lop" />
+                <field name="ma_lop" readonly="id != False" />
                 <field name="ten_lop" />
                 <field name="chuyen_nganh_id" />
                 <field name="nien_khoa" />
@@ -77,7 +77,7 @@
             <form string="Lớp sinh hoạt">
                 <sheet>
                     <group>
-                        <field name="ma_lop" />
+                        <field name="ma_lop" readonly="id != False" />
                         <field name="ten_lop" />
                         <field name="chuyen_nganh_id" />
                         <field name="nien_khoa" />
@@ -86,7 +86,7 @@
                         <page string="Sinh viên của lớp">
                             <field name="sinh_vien_ids" readonly="1">
                                 <list editable="bottom">
-                                    <field name="ma_sv" />
+                                    <field name="ma_sv" readonly="id != False" />
                                     <field name="ho_ten" />
                                     <field name="email" />
                                     <field name="sdt" />
@@ -109,7 +109,7 @@
         <field name="model">quanly.sinhvien</field>
         <field name="arch" type="xml">
             <list string="Danh sách sinh viên">
-                <field name="ma_sv" />
+                <field name="ma_sv" readonly="id != False" />
                 <field name="ho_ten" />
                 <field name="email" />
                 <field name="sdt" />
@@ -133,7 +133,7 @@
                     </div>
                     <group>
                         <group string="Thông tin học tập">
-                            <field name="ma_sv" placeholder="Ví dụ: 22115053122399" readonly="not ui_manager" />
+                            <field name="ma_sv" placeholder="Mã sinh viên do trường cấp" readonly="not ui_manager or id != False" />
                             <field name="lop_sinh_hoat_id" options="{'no_create': True, 'no_open': False}" readonly="not ui_manager" />
                             <field name="chuyen_nganh_id" readonly="1" />
                             <field name="trang_thai" readonly="not ui_manager" />
@@ -162,7 +162,7 @@
         <field name="model">quanly.giangvien</field>
         <field name="arch" type="xml">
             <list string="Danh sách giảng viên">
-                <field name="ma_gv" />
+                <field name="ma_gv" readonly="id != False" />
                 <field name="ho_ten" />
                 <field name="hoc_ham_hoc_vi" />
                 <field name="chuyen_nganh_id" />
@@ -186,7 +186,7 @@
                     </div>
                     <group>
                         <group string="Thông tin công tác">
-                            <field name="ma_gv" placeholder="Ví dụ: GV06" readonly="not ui_manager" />
+                            <field name="ma_gv" placeholder="Mã giảng viên do trường cấp" readonly="not ui_manager or id != False" />
                             <field name="hoc_ham_hoc_vi" readonly="not ui_manager" />
                             <field name="chuyen_nganh_id" options="{'no_create': True, 'no_open': False}" readonly="not ui_manager" />
                             <field name="han_muc_huong_dan" readonly="not ui_manager" />

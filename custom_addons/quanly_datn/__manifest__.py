@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'Quản Lý Đồ Án Tốt Nghiệp',
-    'version': '18.0.1.12.0',
+    'version': '18.0.1.13.0',
     'category': 'Education',
     'summary': 'Hệ thống Quản lý Đồ án tốt nghiệp cho Khoa Công nghệ số',
     'description': """
@@ -27,6 +27,7 @@ Hệ thống Quản lý Đồ án Tốt nghiệp cho sinh viên Khoa Công ngh�
         'security/security_groups.xml',
         'security/record_rules.xml',
         'security/ir.model.access.csv',
+        'data/ir_sequence_data.xml',
         'views/menu_views.xml',
         'views/to_chuc_views.xml',
         'views/dot_do_an_views.xml',

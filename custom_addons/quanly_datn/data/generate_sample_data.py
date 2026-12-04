@@ -2,9 +2,23 @@
 import base64
 from datetime import datetime, date, timedelta
 
+assert env.cr.dbname != 'datn_db', 'Sample generation is only allowed on a test database.'
+
 print("Bắt đầu cập nhật lại dữ liệu mẫu với bảng mã UTF-8 chuẩn...")
 
 dummy_file = base64.b64encode(b"Tai lieu bao cao tien do do an tot nghiep Odoo 18").decode('utf-8')
+
+def sample_record(model, xmlid, legacy_field, legacy_code):
+    return env.ref('quanly_datn.' + xmlid, raise_if_not_found=False) or model.search([(legacy_field, '=', legacy_code)], limit=1)
+
+
+def remember_sample(record, xmlid):
+    data = env['ir.model.data'].sudo().search([('module', '=', 'quanly_datn'), ('name', '=', xmlid)], limit=1)
+    values = {'model': record._name, 'res_id': record.id, 'noupdate': True}
+    if data:
+        data.write(values)
+    else:
+        env['ir.model.data'].sudo().create(dict(values, module='quanly_datn', name=xmlid))
 
 # 1. Nhóm quyền
 group_sv = env.ref('quanly_datn.group_datn_sinh_vien')
@@ -131,9 +145,8 @@ print(f"- Đã chuẩn hóa {len(sv_map)} sinh viên.")
 
 # 6. Cập nhật Đợt làm đồ án
 DotDoAn = env['quanly.dotdoan'].sudo()
-dot = DotDoAn.search([('ma_dot', '=', 'DATN_2026_HK2')], limit=1)
+dot = sample_record(DotDoAn, 'sample_dot_hk2', 'ma_dot', 'DATN_2026_HK2')
 dot_vals = {
-    'ma_dot': 'DATN_2026_HK2',
     'ten_dot': 'Đợt bảo vệ ĐATN Học kỳ 2 (2025 - 2026)',
     'nien_khoa': '2025 - 2026',
     'hoc_ky': '2',
@@ -151,6 +164,7 @@ if dot:
     dot.write(dot_vals)
 else:
     dot = DotDoAn.create(dot_vals)
+remember_sample(dot, 'sample_dot_hk2')
 print(f"- Đã chuẩn hóa Đợt đồ án: {dot.ten_dot}")
 
 # 7. Cập nhật Đăng ký tham gia đợt
@@ -294,11 +308,11 @@ dt_list = [
 ]
 dt_map = {}
 for ma, ten, dk_id, gv_id, gh, demo, mo_ta, d_gv, gv_duyet, nx, tt in dt_list:
-    rec = DeTai.search([('ma_de_tai', '=', ma)], limit=1)
+    sample_id = 'sample_topic_' + ma.rsplit('_', 1)[-1]
+    rec = sample_record(DeTai, sample_id, 'ma_de_tai', ma)
     source = NganHang.search([('dot_do_an_id', '=', dot.id), ('ten_de_tai', '=', ten)], limit=1)
     assert source, 'Missing bank source for sample thesis ' + ma
     vals = {
-        'ma_de_tai': ma,
         'ten_de_tai': ten,
         'dang_ky_id': dk_id,
         'ngan_hang_de_tai_id': source.id,
@@ -315,6 +329,7 @@ for ma, ten, dk_id, gv_id, gh, demo, mo_ta, d_gv, gv_duyet, nx, tt in dt_list:
         rec.write(vals)
     else:
         rec = DeTai.create(vals)
+    remember_sample(rec, sample_id)
     dt_map[ma] = rec
 print(f"- Đã chuẩn hóa {len(dt_map)} đề tài chính thức.")
 
@@ -347,11 +362,10 @@ print(f"- Đã chuẩn hóa {len(baocao_data)} bài báo cáo tiến độ.")
 
 # 12. Cập nhật Hội đồng bảo vệ
 HoiDong = env['quanly.hoidong'].sudo()
-hd1 = HoiDong.search([('ma_hoi_dong', '=', 'HD_KTPM_01')], limit=1)
+hd1 = sample_record(HoiDong, 'sample_council_01', 'ma_hoi_dong', 'HD_KTPM_01')
 hd_vals = {
     'dot_do_an_id': dot.id,
     'chuyen_nganh_id': cn_map['KTPM'].id,
-    'ma_hoi_dong': 'HD_KTPM_01',
     'ten_hoi_dong': 'Hội đồng bảo vệ ĐATN Ngành Kỹ thuật phần mềm - Hội đồng 1',
     'thoi_gian_bao_ve': datetime(2026, 6, 22, 8, 0, 0),
     'dia_diem': 'Phòng Hội đồng B102 - Tòa nhà Trung tâm UTE',
@@ -361,6 +375,7 @@ if hd1:
     hd1.write(hd_vals)
 else:
     hd1 = HoiDong.create(hd_vals)
+remember_sample(hd1, 'sample_council_01')
 
 HDGV = env['quanly.hoidonggiangvien'].sudo()
 thanh_vien_list = [

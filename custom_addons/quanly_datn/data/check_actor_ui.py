@@ -7,6 +7,7 @@ import base64
 from lxml import etree
 from psycopg2.errors import UniqueViolation
 from odoo.exceptions import AccessError, UserError, ValidationError
+from odoo.addons.quanly_datn.data.test_dataset_support import actor_code
 from odoo.tools.safe_eval import safe_eval
 
 checks = 0
@@ -33,16 +34,16 @@ def visible(node, values):
 
 
 manager = env.ref('base.user_admin')
-student_profile = env['quanly.sinhvien'].search([('ma_sv', '=', '22115053122323')], limit=1)
-lecturers = [env['quanly.giangvien'].search([('ma_gv', '=', code)], limit=1) for code in ('GV01', 'GV03', 'GV02', 'GV04')]
+student_profile = env['quanly.sinhvien'].search([('ma_sv', '=', actor_code(env, 'student'))], limit=1)
+lecturers = [env['quanly.giangvien'].search([('ma_gv', '=', code)], limit=1) for code in (actor_code(env, 'teacher'), actor_code(env, 'council'), actor_code(env, 'second'), actor_code(env, 'outsider'))]
 supervisor, first, second, outsider = lecturers
 student = student_profile.user_id
 assert student and all(lecturers)
-other_student_profile = env['quanly.sinhvien'].search([('ma_sv', '=', '22115053122301')], limit=1)
+other_student_profile = env['quanly.sinhvien'].search([('ma_sv', '=', actor_code(env, 'other_student'))], limit=1)
 other_student = other_student_profile.user_id
 
 batch = env['quanly.dotdoan'].with_user(manager).create({
-    'ma_dot': 'AUDIT_ACTOR_UI', 'ten_dot': 'Actor and view audit', 'nien_khoa': '2026',
+    'ten_dot': 'Actor and view audit', 'nien_khoa': '2026',
 })
 denied(ValidationError, lambda: batch.write({'ngay_bat_dau': '2026-12-02', 'ngay_bat_dau_bao_ve': '2026-12-01'}))
 denied(ValidationError, lambda: batch.write({'ngay_bat_dau_bao_ve': '2026-12-02', 'ngay_ket_thuc_bao_ve': '2026-12-01'}))
@@ -93,7 +94,7 @@ assert registration.trang_thai_giao_de_tai == 'cho_giao'
 assert not registration.action_giao_de_tai()['context']['default_giang_vien_huong_dan_id']
 denied(ValidationError, lambda: env['quanly.detai'].with_user(manager).with_context(
     **registration.action_giao_de_tai()['context']
-).create({'ma_de_tai': 'AUDIT_WRONG_MAJOR', 'giang_vien_huong_dan_id': outsider.id}))
+).create({'giang_vien_huong_dan_id': outsider.id}))
 proposal.with_user(student).action_chon_de_tai()
 assert registration.de_tai_chon_id == proposal
 assert registration.with_user(student).trang_thai_giao_de_tai == 'cho_giao'
@@ -108,16 +109,16 @@ assert registration.action_giao_de_tai()['context']['default_ngan_hang_de_tai_id
 denied(AccessError, lambda: registration.with_user(student).write({'de_tai_chon_id': personal.id}))
 denied(AccessError, lambda: registration.with_user(student).action_giao_de_tai())
 denied(ValidationError, lambda: env['quanly.detai'].with_user(manager).create({
-    'ma_de_tai': 'AUDIT_WRONG_CHOICE', 'ten_de_tai': personal.ten_de_tai,
+    'ten_de_tai': personal.ten_de_tai,
     'dang_ky_id': registration.id, 'giang_vien_huong_dan_id': supervisor.id,
     'ngan_hang_de_tai_id': personal.id,
 }))
 denied(ValidationError, lambda: env['quanly.detai'].with_user(manager).with_context(
     **registration.action_giao_de_tai()['context']
-).create({'ma_de_tai': 'AUDIT_WRONG_PROPOSER', 'giang_vien_huong_dan_id': second.id}))
+).create({'giang_vien_huong_dan_id': second.id}))
 
 def assign_primary(action):
-    return env['quanly.detai'].with_user(manager).with_context(**action['context']).create({'ma_de_tai': 'AUDIT_ACTOR_UI'})
+    return env['quanly.detai'].with_user(manager).with_context(**action['context']).create({})
 
 
 with env.cr.savepoint() as trial:
@@ -142,16 +143,16 @@ with env.cr.savepoint() as trial:
     denied(UserError, other_row.action_giao_de_tai)
     denied(UserError, lambda: env['quanly.detai'].with_user(manager).with_context(
         **stale_form['context']
-    ).create({'ma_de_tai': 'AUDIT_STALE_ASSIGNMENT'}))
+    ).create({}))
     denied(UniqueViolation, lambda: env['quanly.detai'].with_user(manager).create({
-        'ma_de_tai': 'AUDIT_DUPLICATE_SOURCE', 'ten_de_tai': proposal.ten_de_tai,
+        'ten_de_tai': proposal.ten_de_tai,
         'dang_ky_id': other_row.id, 'giang_vien_huong_dan_id': supervisor.id, 'ngan_hang_de_tai_id': proposal.id,
     }))
     other_proposal.with_user(manager).action_duyet()
     other_proposal.action_chon_de_tai()
     env['quanly.detai'].with_user(manager).with_context(
         **other_row.action_giao_de_tai()['context']
-    ).create({'ma_de_tai': 'AUDIT_ACTOR_UI_B', 'giang_vien_huong_dan_id': supervisor.id})
+    ).create({'giang_vien_huong_dan_id': supervisor.id})
     assert other_row.trang_thai_giao_de_tai == 'da_giao'
     trial.rollback()
 
@@ -193,7 +194,7 @@ denied(AccessError, lambda: topic.with_user(manager).action_xac_nhan_bao_ve())
 topic.with_user(supervisor.user_id).action_xac_nhan_bao_ve()
 topic.with_user(supervisor.user_id).write({'diem_gvhd': 8})
 council = env['quanly.hoidong'].with_user(manager).create({
-    'ma_hoi_dong': 'AUDIT_ACTOR_UI', 'ten_hoi_dong': 'Actor audit council',
+    'ten_hoi_dong': 'Actor audit council',
     'dot_do_an_id': batch.id, 'chuyen_nganh_id': student_profile.chuyen_nganh_id.id,
     'thoi_gian_bao_ve': '2026-12-02 01:00:00', 'dia_diem': 'Audit room',
     'thanh_vien_ids': [(0, 0, {'giang_vien_id': lecturer.id}) for lecturer in (first, second)],

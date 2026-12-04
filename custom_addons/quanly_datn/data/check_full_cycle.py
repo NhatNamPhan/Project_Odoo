@@ -1,6 +1,7 @@
 """Run in odoo shell against a test database. All changes roll back on exit."""
 import base64
 from odoo.exceptions import AccessError, UserError, ValidationError
+from odoo.addons.quanly_datn.data.test_dataset_support import actor_code
 
 checks = 0
 
@@ -16,13 +17,13 @@ def denied(error, fn):
     raise AssertionError('Expected rejection: ' + error.__name__)
 
 
-sv = env['quanly.sinhvien'].search([('ma_sv', '=', '22115053122323')], limit=1)
-gv = env['quanly.giangvien'].search([('ma_gv', '=', 'GV01')], limit=1)
-member = env['quanly.giangvien'].search([('ma_gv', '=', 'GV03')], limit=1)
+sv = env['quanly.sinhvien'].search([('ma_sv', '=', actor_code(env, 'student'))], limit=1)
+gv = env['quanly.giangvien'].search([('ma_gv', '=', actor_code(env, 'teacher'))], limit=1)
+member = env['quanly.giangvien'].search([('ma_gv', '=', actor_code(env, 'council'))], limit=1)
 assert sv and gv and member
 student, lecturer = sv.user_id, gv.user_id
 manager = env.ref('base.user_admin')
-batch = env['quanly.dotdoan'].create({'ma_dot': 'AUDIT_FULL_CYCLE', 'ten_dot': 'Audit', 'nien_khoa': '2026', 'hoc_ky': '1'})
+batch = env['quanly.dotdoan'].create({'ten_dot': 'Audit', 'nien_khoa': '2026', 'hoc_ky': '1'})
 batch = batch.with_user(manager)
 denied(UserError, lambda: batch.write({'trang_thai': 'dang_bao_ve'}))
 denied(AccessError, lambda: batch.with_user(student).action_mo_dang_ky())
@@ -34,7 +35,7 @@ denied(UserError, lambda: registration.with_user(manager).write({'trang_thai': '
 proposal = env['quanly.nganhangdetai'].with_user(lecturer).create({'dot_do_an_id': batch.id, 'ten_de_tai': 'Audit'})
 proposal.with_user(manager).action_duyet()
 proposal.with_user(student).action_chon_de_tai()
-topic = env['quanly.detai'].with_user(manager).with_context(**registration.action_giao_de_tai()['context']).create({'ma_de_tai': 'AUDIT_FULL_CYCLE'})
+topic = env['quanly.detai'].with_user(manager).with_context(**registration.action_giao_de_tai()['context']).create({})
 topic = topic.with_user(manager)
 assert topic.xep_loai == 'chua_du_diem'
 denied(UserError, lambda: topic.write({'da_khoa_diem': True}))
@@ -66,7 +67,7 @@ topic.with_user(lecturer).write({'diem_gvhd': 8})
 denied(UserError, lambda: report.with_user(lecturer).action_can_sua())
 denied(UserError, lambda: report.with_user(manager).write({'file_bao_cao': base64.b64encode(b'overwrite')}))
 denied(UserError, lambda: env['quanly.dotbaocao'].with_user(manager).create({'dot_do_an_id': batch.id, 'ten_dot_bao_cao': 'Late', 'thu_tu': 2, 'han_nop': '2026-12-10'}))
-council = env['quanly.hoidong'].create({'ma_hoi_dong': 'AUDIT_FULL_CYCLE', 'ten_hoi_dong': 'Audit', 'dot_do_an_id': batch.id, 'chuyen_nganh_id': sv.chuyen_nganh_id.id, 'thoi_gian_bao_ve': '2026-12-02 01:00:00', 'dia_diem': 'Audit'})
+council = env['quanly.hoidong'].create({'ten_hoi_dong': 'Audit', 'dot_do_an_id': batch.id, 'chuyen_nganh_id': sv.chuyen_nganh_id.id, 'thoi_gian_bao_ve': '2026-12-02 01:00:00', 'dia_diem': 'Audit'})
 council = council.with_user(manager)
 env['quanly.hoidonggiangvien'].create({'hoi_dong_id': council.id, 'giang_vien_id': member.id, 'vai_tro': 'chu_tich'})
 topic.write({'hoi_dong_id': council.id})

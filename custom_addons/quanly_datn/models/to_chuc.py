@@ -2,9 +2,11 @@
 from odoo import models, fields
 
 class ChuyenNganh(models.Model):
+    _inherit = 'quanly.fixed.codes'
     _name = 'quanly.chuyennganh'
     _description = 'Chuyên ngành đào tạo'
     _rec_name = 'ten_chuyen_nganh'
+    _datn_fixed_code_fields = ('ma_chuyen_nganh',)
 
     ma_chuyen_nganh = fields.Char(string='Mã chuyên ngành', required=True, copy=False)
     ten_chuyen_nganh = fields.Char(string='Tên chuyên ngành', required=True)
@@ -19,9 +21,11 @@ class ChuyenNganh(models.Model):
 
 
 class LopSinhHoat(models.Model):
+    _inherit = 'quanly.fixed.codes'
     _name = 'quanly.lopsinhhoat'
     _description = 'Lớp sinh hoạt'
     _rec_name = 'ten_lop'
+    _datn_fixed_code_fields = ('ma_lop',)
 
     ma_lop = fields.Char(string='Mã lớp', required=True, copy=False)
     ten_lop = fields.Char(string='Tên lớp sinh hoạt', required=True)

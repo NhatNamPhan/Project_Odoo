@@ -4,6 +4,7 @@ Run with odoo shell. No commit: fixtures roll back when the shell exits.
 """
 import base64
 from odoo.exceptions import AccessError, UserError
+from odoo.addons.quanly_datn.data.test_dataset_support import actor_code
 
 
 def denied(error, operation):
@@ -17,13 +18,13 @@ def denied(error, operation):
 
 manager = env.ref('base.user_admin')
 students = [env['quanly.sinhvien'].search([('ma_sv', '=', code)], limit=1)
-            for code in ('22115053122323', '22115053122301')]
-supervisor = env['quanly.giangvien'].search([('ma_gv', '=', 'GV01')], limit=1)
+            for code in (actor_code(env, 'student'), actor_code(env, 'other_student'))]
+supervisor = env['quanly.giangvien'].search([('ma_gv', '=', actor_code(env, 'teacher'))], limit=1)
 graders = [env['quanly.giangvien'].search([('ma_gv', '=', code)], limit=1)
-           for code in ('GV03', 'GV02')]
+           for code in (actor_code(env, 'council'), actor_code(env, 'second'))]
 assert all(students) and supervisor and all(graders)
 batch = env['quanly.dotdoan'].with_user(manager).create({
-    'ma_dot': 'TEST_DEFENSE_COMPLETION', 'ten_dot': 'Defense regression', 'nien_khoa': '2026',
+    'ten_dot': 'Defense regression', 'nien_khoa': '2026',
 })
 registrations = env['quanly.dangky'].with_user(manager).create([
     {'dot_do_an_id': batch.id, 'sinh_vien_id': student.id} for student in students
@@ -40,7 +41,7 @@ for index, (student, registration) in enumerate(zip(students, registrations)):
     proposal.with_user(manager).action_duyet()
     proposal.with_user(student.user_id).action_chon_de_tai()
     topic = env['quanly.detai'].with_user(manager).create({
-        'ma_de_tai': f'TEST_DEFENSE_{index}', 'ten_de_tai': f'Thesis {index}',
+        'ten_de_tai': f'Thesis {index}',
         'dang_ky_id': registration.id, 'giang_vien_huong_dan_id': supervisor.id,
         'ngan_hang_de_tai_id': proposal.id,
     })
@@ -57,7 +58,7 @@ for index, (student, registration) in enumerate(zip(students, registrations)):
     topics.append(topic)
 batch.action_bat_dau_thuc_hien()
 council = env['quanly.hoidong'].with_user(manager).create({
-    'ma_hoi_dong': 'TEST_DEFENSE_COMPLETION', 'ten_hoi_dong': 'Defense regression',
+    'ten_hoi_dong': 'Defense regression',
     'dot_do_an_id': batch.id, 'chuyen_nganh_id': students[0].chuyen_nganh_id.id,
     'thoi_gian_bao_ve': '2026-12-02 01:00:00', 'dia_diem': 'Test room',
 })

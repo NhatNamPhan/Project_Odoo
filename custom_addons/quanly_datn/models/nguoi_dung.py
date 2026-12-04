@@ -4,10 +4,11 @@ from odoo.exceptions import AccessError, ValidationError
 import secrets
 
 class SinhVien(models.Model):
-    _inherit = 'quanly.ui.permissions'
+    _inherit = ['quanly.ui.permissions', 'quanly.fixed.codes']
     _name = 'quanly.sinhvien'
     _description = 'Thông tin sinh viên'
     _rec_name = 'ho_ten'
+    _datn_fixed_code_fields = ('ma_sv',)
 
     user_id = fields.Many2one('res.users', string='Tài khoản liên kết', required=True, ondelete='restrict')
     ma_sv = fields.Char(string='Mã số sinh viên', required=True, copy=False)
@@ -148,10 +149,11 @@ class SinhVien(models.Model):
 
 
 class GiangVien(models.Model):
-    _inherit = 'quanly.ui.permissions'
+    _inherit = ['quanly.ui.permissions', 'quanly.fixed.codes']
     _name = 'quanly.giangvien'
     _description = 'Thông tin giảng viên'
     _rec_name = 'ho_ten'
+    _datn_fixed_code_fields = ('ma_gv',)
 
     user_id = fields.Many2one('res.users', string='Tài khoản liên kết', required=True, ondelete='restrict')
     ma_gv = fields.Char(string='Mã giảng viên', required=True, copy=False)

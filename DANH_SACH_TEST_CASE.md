@@ -1,6 +1,6 @@
 # TEST CASE THỦ CÔNG — QUẢN LÝ ĐỒ ÁN TỐT NGHIỆP
 
-**Module:** `quanly_datn`, Odoo 18, source đối chiếu `18.0.1.12.0`.
+**Module:** `quanly_datn`, Odoo 18, source đối chiếu `18.0.1.13.0`.
 
 **Truy cập:** [http://localhost:8069/web/login?db=datn_db](http://localhost:8069/web/login?db=datn_db).
 
@@ -18,49 +18,74 @@
 - Với ca phân quyền, trường/nút/bản ghi bị ẩn hoặc chỉ đọc là kết quả hợp lệ. Không cần vượt giao diện; các ca gọi API trái quyền được để riêng ở mục 6.
 - Dùng các hồ sơ trình duyệt khác nhau, hoặc đăng xuất rồi đăng nhập lại khi đổi vai trò. Hai tab thường cùng hồ sơ dùng chung phiên; nhiều cửa sổ ẩn danh cùng trình duyệt cũng có thể dùng chung phiên.
 
-Tài khoản dưới đây lấy từ tài liệu/script dữ liệu mẫu. Nếu đã đổi mật khẩu, dùng mật khẩu hiện tại. Tài khoản sinh viên mới dùng mật khẩu tạm nếu database demo đã cấu hình; nếu chưa cấu hình, quản trị viên đặt lại mật khẩu trước khi bàn giao.
+Tài khoản dưới đây thuộc bộ dữ liệu kiểm thử thay mới ngày **01/12/2026**. Tất cả 66 sinh viên và 12 giảng viên mới có mật khẩu ban đầu `123456`; sau khi đổi mật khẩu, dùng mật khẩu đã đổi. Admin được giữ nguyên.
 
 | Ký hiệu | Vai trò trong bộ test | Tài khoản mẫu | Mật khẩu mẫu nếu chưa đổi |
 | --- | --- | --- | --- |
 | BCN | Quản lý đợt, phân công và khóa điểm | `admin@ute.udn.vn` | `admin` |
-| SV-A | Phan Hồ Nhật Nam | `22115053122323` | `123456` |
-| SV-B | Nguyễn Quang Huy | `22115053122301` | `123456` |
-| SV-C | Trần Thị Thu Hà; đối chứng không có trong danh sách đợt test | `22115053122302` | `123456` |
-| GV-HD | ThS. Nguyễn Thị Hà Quyên; gán hướng dẫn cả hai đề tài test | `GV01` | `123456` |
-| HĐ-1 | PGS.TS. Lê Văn Bình; chủ tịch hội đồng test | `GV03` | `123456` |
-| HĐ-2 | TS. Trần Văn An; thư ký hội đồng test, không hướng dẫn đề tài test | `GV02` | `123456` |
+| SV-A | Đỗ Hoài Nam; Kỹ thuật phần mềm | `23115053100009` | `123456` |
+| SV-B | Đặng Nhật Huy; Kỹ thuật phần mềm, chưa thuộc đợt nào | `23115053100020` | `123456` |
+| SV-C | Võ Đức Minh; đối chứng không thêm vào đợt test | `23115053100019` | `123456` |
+| GV-HD | ThS. Lê Anh Dũng; hướng dẫn A/B trong đợt test mới | `GV003` | `123456` |
+| HĐ-1 | PGS.TS. Nguyễn Minh Tâm; làm chủ tịch hội đồng test mới | `GV001` | `123456` |
+| HĐ-2 | TS. Trần Thị Bích Ngọc; làm thư ký hội đồng test mới | `GV002` | `123456` |
+
+Danh sách giảng viên: `GV001`–`GV004` thuộc Kỹ thuật phần mềm; `GV005`–`GV008` thuộc Khoa học máy tính; `GV009`–`GV012` thuộc Mạng máy tính và An toàn thông tin. Đăng nhập bằng **mã**, không dùng email. Email `.example.test` chỉ là dữ liệu giả phục vụ kiểm thử.
 
 ## 2. Chuẩn bị dữ liệu
 
 ### 2.1. Bộ dữ liệu mới mỗi lần chạy
 
-Chọn hậu tố `LAN01`; chạy lại toàn bộ thì đổi thành `LAN02` để tránh trùng mã và đăng ký. Tái sử dụng hồ sơ/tài khoản mẫu, tạo đăng ký vào đợt mới; không tạo lại hồ sơ mẫu.
+Chọn hậu tố tên `LAN01`; chạy lại toàn bộ thì đổi thành `LAN02` để phân biệt các bộ dữ liệu. Mã đợt, đề tài và hội đồng được tự sinh khi lưu; ghi lại mã thực tế để tìm kiếm. Tái sử dụng hồ sơ/tài khoản mẫu, tạo đăng ký vào đợt mới; không tạo lại hồ sơ mẫu.
 
 | Dữ liệu | Giá trị đề nghị | Cách chuẩn bị |
 | --- | --- | --- |
-| Đợt chính | `TEST_DATN_LAN01`, tên Đợt kiểm thử LAN01 | BCN tạo ở Đợt Đồ Án → Đợt làm đồ án; niên khóa `2026 - 2027`, học kỳ 1, trọng số `30/20/50`; giữ Chuẩn bị mở đợt. |
-| Đợt đối chứng | `TEST_KHAC_LAN01` | BCN tạo đợt khác để kiểm tra liên kết sai đợt. |
+| Đợt chính | Tên Đợt kiểm thử LAN01; mã tự sinh | BCN tạo ở Đợt Đồ Án → Đợt làm đồ án; niên khóa `2026 - 2027`, học kỳ 1, trọng số `30/20/50`; giữ Chuẩn bị mở đợt. |
+| Đợt đối chứng | Tên Đợt đối chứng LAN01; mã tự sinh | BCN tạo đợt khác để kiểm tra liên kết sai đợt. |
 | Danh sách học phần | Có A và B, C ngoài danh sách | BCN bấm Thêm sinh viên tham gia và chọn A/B khi đợt còn chuẩn bị. |
-| Đề tài A | `TEST_DT_A_LAN01`, tên Sản phẩm kiểm thử A | GVHD đề xuất, BCN duyệt, A chọn, BCN giao và gán GVHD Hà Quyên. |
-| Đề tài B | `TEST_DT_B_LAN01`, tên Sản phẩm kiểm thử B | B tự đề xuất, BCN duyệt, B chọn, BCN giao và gán GVHD Hà Quyên. |
+| Đề tài A | Tên Sản phẩm kiểm thử A; mã tự sinh lúc giao | GVHD đề xuất, BCN duyệt, A chọn, BCN giao; GVHD là Lê Anh Dũng. |
+| Đề tài B | Tên Sản phẩm kiểm thử B; mã tự sinh lúc giao | B tự đề xuất, BCN duyệt, BCN giao và gán GVHD Lê Anh Dũng. |
 | Báo cáo 1 | Kiểm thử — Đợt 1, thứ tự `1` | BCN tạo ở Đề Tài & Tiến Độ → Cấu hình đợt báo cáo; thuộc đợt chính; hạn nộp ngày mai. |
 | Báo cáo 2 | Kiểm thử — Đợt 2, thứ tự `2` | Cùng đợt chính; hạn nộp hôm qua, có thể đánh dấu bản cuối. |
 | Báo cáo đối chứng | Kiểm thử — Đợt khác | Thuộc đợt đối chứng. |
-| Hội đồng | `TEST_HD_LAN01` | Cùng đợt và chuyên ngành với A/B; thêm HĐ-1 Chủ tịch và HĐ-2 Thư ký trong lúc Dự thảo. Hai SV mẫu thuộc Kỹ thuật phần mềm; xác nhận lại trong hồ sơ. |
+| Hội đồng | Tên Hội đồng kiểm thử LAN01; mã tự sinh | Cùng đợt và chuyên ngành với A/B; thêm HĐ-1 Chủ tịch và HĐ-2 Thư ký trong lúc Dự thảo. Hai SV mẫu thuộc Kỹ thuật phần mềm; xác nhận lại trong hồ sơ. |
 | Lịch | Một ngày tương lai, giờ ví dụ `08:30`, địa điểm rõ ràng | Nhập qua giao diện; đối chiếu Calendar bằng cùng tài khoản/múi giờ. |
-| Tệp thật | Một PDF/Word đọc được, một PNG/JPG | Tệp có nội dung nhận diện được. Không dùng tệp giả của script mẫu để kết luận trình đọc PDF hoạt động. |
+| Tệp thật | Một PDF/Word đọc được, một PNG/JPG | Có thể tải PDF báo cáo và ảnh PNG hợp lệ trong dữ liệu mới để thử nộp lại trong đợt test riêng. |
 
-### 2.2. Dữ liệu cũ chỉ để tham khảo
+### 2.2. Dữ liệu có sẵn để test ngay
 
-Đây là trạng thái đã quan sát trong phiên làm việc trước, có thể đổi do bạn thao tác:
+Các mã đợt/đề tài/hội đồng được hệ thống sinh; tìm theo **tên đợt hoặc MSSV**. Trạng thái dưới đây là lúc khởi tạo, sẽ thay đổi sau thao tác test.
 
-| Bản ghi | Trạng thái đã quan sát | Lưu ý khi test |
+| Tên đợt | Sinh viên tham gia | Tình huống chuẩn bị sẵn |
 | --- | --- | --- |
-| `DATN_2026_HK2` | Giai đoạn bảo vệ; 5 đăng ký đã duyệt | Không dùng để test đăng ký mới thành công. |
-| `DATN_2027_HK1` | Chuẩn bị mở đợt | Checklist dưới dùng đợt TEST riêng. |
-| `DT2026_01` | Đã bảo vệ xong; 4 phiếu đã xác nhận; tổng `9,39`, Xuất sắc, đã khóa điểm | Dùng đối chiếu kết quả mẫu, không sửa cho các ca lỗi. |
-| `DT2026_02` | Đang thực hiện, chưa đủ phiếu | Chưa công bố điểm tổng kết và xếp loại; không tính từ điểm thành phần còn thiếu. |
-| `DT2026_03` | Chờ bảo vệ, chưa đủ phiếu | Không hiện nút Gửi yêu cầu bảo vệ vì đã qua bước đó. |
+| ĐATN HK2 2025-2026 - Đã kết thúc | 15 | 12 đồ án lưu chiểu, có đủ điểm/xếp loại; 3 sinh viên không được bảo vệ và học lại ở đợt chọn đề tài. |
+| ĐATN HK1 2026-2027 - Bảo vệ và chấm điểm | 12 | KTPM chấm xong; KHMT đang chấm; MMT đã chốt lịch, chưa bắt đầu chấm. |
+| ĐATN HK1 2026-2027 - Theo dõi tiến độ | 12 | Báo cáo cần sửa, bản sửa nộp trễ chờ duyệt; chờ GVHD xác nhận; đủ điều kiện; bị từ chối bảo vệ. |
+| ĐATN HK2 2026-2027 - Đang chọn đề tài | 18 | Đề tài GV đã duyệt để chọn; SV đã chọn chờ giao; SV tự đề xuất chờ duyệt/đã duyệt/bị từ chối; một số đã giao chính thức. |
+| ĐATN HK2 2026-2027 - Chuẩn bị mở đợt | 3 | Sinh viên đã có trong danh sách nhưng chưa được chọn; GV có đề xuất đã duyệt và chờ duyệt. |
+
+| Đăng nhập sinh viên | Tình huống test ngay |
+| --- | --- |
+| `22115053100013` | Chưa chọn đề tài; thấy cả đợt cũ và đợt chọn đề tài hiện tại. Chọn một đề tài KTPM đã duyệt còn trống. |
+| `23115053100014` | Đã chọn đề tài GV, chờ Admin giao; GVHD phải là chính GV đề xuất. |
+| `23115053100015` | Tự đề xuất đang chờ Admin duyệt. |
+| `23115053100016` | Đề xuất cá nhân đã duyệt, chờ Admin chọn GVHD đúng chuyên ngành và giao. |
+| `23115053100017` | Đề xuất bị từ chối; có thể chọn lại hoặc đề xuất lại. |
+| `23115053100018` | Đã được giao đề tài; chưa có báo cáo/điểm, dùng test hủy tham gia. |
+| `23115053100009` | Đang thực hiện; mốc 2 có bản 1 cần sửa và bản 2 nộp trễ chờ GVHD duyệt; mốc 3 chưa nộp. |
+| `23115053100010` | Đủ báo cáo đạt; chờ GVHD xác nhận bảo vệ. |
+| `23115053100011` | GVHD đã xác nhận; chờ bảo vệ, hội đồng còn dự thảo. |
+| `23115053100012` | GVHD từ chối bảo vệ; test cho phép bổ sung/thực hiện lại. |
+| `23115053100005` | Bảo vệ xong, 3 phiếu xác nhận; điểm `9,39`, Xuất sắc, đã khóa. |
+| `23115053100008` | Bảo vệ xong nhưng điểm không đạt; có phiếu điểm 0 đã xác nhận. |
+| `23115053200006` | KHMT: mới 1/3 phiếu xác nhận, còn Chờ bảo vệ, chưa có tổng/xếp loại. |
+| `23115053200007` | KHMT: đủ 3 phiếu hội đồng nhưng chưa có điểm GVHD. Dùng `GV006` nhập/xác nhận điểm để hoàn tất. |
+| `23115053300005` | MMT: đã chốt lịch, chưa bắt đầu chấm và chưa có phiếu điểm. |
+| `23115053100020` | Hồ sơ đang học, chưa thuộc đợt nào; không thấy đợt nào cho đến khi Admin thêm. |
+| `23115053100021` | Hồ sơ tạm dừng; không được thêm vào danh sách tham gia. |
+| `23115053100022` | Tài khoản vô hiệu hóa; đăng nhập phải bị từ chối. |
+
+Bộ dữ liệu có 3 chuyên ngành, 6 lớp, 12 giảng viên, 66 sinh viên, 60 lượt tham gia, 72 đề xuất, 42 đề tài chính thức, 120 báo cáo PDF, 9 hội đồng, 60 phiếu chấm và 26 ảnh PNG. Các tệp có nhãn dữ liệu kiểm thử; gói mã nguồn ZIP là minh họa thao tác lưu chiểu. Không dùng để khẳng định các sản phẩm trong đề tài đã được xây dựng thật.
 
 ## 3. Luồng kiểm thử nhanh từ đầu đến cuối
 
@@ -71,7 +96,7 @@ Chạy theo thứ tự. Với các nhánh lỗi ở mục 4, thực hiện tại
 | E2E-01 | BCN | Tạo đợt chính/đối chứng. Trên đợt chính bấm Thêm sinh viên tham gia, chọn A và B từ danh sách học phần. | A/B thấy đợt trong Đợt đồ án của tôi từ lúc chuẩn bị. C ngoài danh sách không thấy đợt. | NOT RUN |
 | E2E-02 | GV-HD / BCN | GV-HD gửi đề xuất A trong Ngân hàng đề tài. BCN duyệt rồi Mở chọn đề tài. | Đề xuất chờ duyệt trước khi BCN xử lý. Sau khi đợt mở, A thấy đề xuất đã duyệt. | NOT RUN |
 | E2E-03 | SV-A/B / BCN | A chọn đề tài có sẵn. B bấm Tự đề xuất đề tài ngay trên đợt, nhập và lưu. BCN duyệt đề xuất B. | A chờ giao. B chờ duyệt, sau duyệt tự chuyển Chờ giao đề tài. | NOT RUN |
-| E2E-04 | BCN | Mở từng đề tài và bấm Giao đề tài. Nhập mã A/B. Kiểm tra GVHD ở A, chọn GVHD Hà Quyên ở B rồi lưu. | A cố định GVHD là người đề xuất. Bộ chọn của B chỉ hiện GVHD cùng chuyên ngành và server chặn lưu sai chuyên ngành. Sau lưu, cả hai thấy đề tài chính thức. | NOT RUN |
+| E2E-04 | BCN | Mở từng đề tài và bấm Giao đề tài. Kiểm tra GVHD ở A, chọn GVHD Lê Anh Dũng ở B rồi lưu. | Mã đề tài tự sinh và chỉ đọc. A cố định GVHD là người đề xuất. Bộ chọn của B chỉ hiện GVHD cùng chuyên ngành và server chặn lưu sai chuyên ngành. Sau lưu, cả hai thấy đề tài chính thức. | NOT RUN |
 | E2E-05 | BCN | Tạo hai đợt báo cáo chính và một đối chứng. Trên đợt chính bấm Bắt đầu thực hiện. | Đợt chính thành Đang thực hiện đồ án. | NOT RUN |
 | E2E-06 | SV-A/B | Mỗi người dùng Nộp báo cáo tiến độ → New, nộp tệp cho từng đợt 1 và 2. | 4 bài, mỗi cặp đề tài/đợt báo cáo có phiên bản 1, chờ duyệt. Đợt 1 không trễ; đợt 2 trễ. | NOT RUN |
 | E2E-07 | GV-HD | Mở 4 bài, nhập nhận xét và bấm Đạt yêu cầu. | Cả 4 bài đạt; nhận xét còn khi tải lại. | NOT RUN |
@@ -124,6 +149,10 @@ Chạy ca tại giai đoạn ghi trong điều kiện. Sau khi thử nhập sai,
 | TC-ORG-12 | BCN | Tạo SV/GV không chọn tài khoản liên kết, lưu. Sau đó thử xóa trắng tài khoản liên kết. | Tự tạo tài khoản theo mã hồ sơ. Không được bỏ liên kết sau khi lưu. Email và số điện thoại đồng bộ với tài khoản. | NOT RUN |
 | TC-ORG-13 | BCN | Đổi email tài khoản/hồ sơ thành email của tài khoản ĐATN khác, kể cả khác chữ hoa hoặc có khoảng trắng đầu/cuối. Thử bỏ trống email. | Bị chặn trùng hoặc thiếu email. Tên đăng nhập theo mã và mật khẩu không đổi. | NOT RUN |
 | TC-ORG-14 | Admin ở quản lý người dùng | Thêm nhóm Giảng viên/BCN cho tài khoản Sinh viên; thử gỡ nhóm Sinh viên khi vẫn có hồ sơ. | Bị chặn vai trò không tương thích. BCN kế thừa nhóm Giảng viên vẫn hợp lệ. | NOT RUN |
+| TC-ORG-15 | BCN | Tạo SV/GV/lớp/chuyên ngành bằng mã trường cấp; lưu rồi mở sửa. Trên đợt kiểm tra mã học phần đã nhập lúc tạo. | Các mã trường chỉ nhập lúc tạo; sau lưu đều chỉ đọc. Tên và dữ liệu khác vẫn sửa theo quyền. Tên đăng nhập của SV/GV giữ đúng mã hồ sơ. | NOT RUN |
+| TC-ORG-16 | BCN | New đợt/đề tài/hội đồng; kiểm tra ô mã rồi lưu bản ghi hợp lệ. | Trước lưu hiện Tự động khi lưu và không nhập được; sau lưu cấp mã DOT-YYYY-NNNN / DT-YYYY-NNNN / HD-YYYY-NNNN, vẫn chỉ đọc. | NOT RUN |
+| TC-ORG-17 | BCN; chỉ trên database thử | Hai phiên cùng lưu đợt mới; nhân bản một đợt dự thảo chưa có dữ liệu con. | Mỗi lần lưu/nhân bản có mã riêng; không trùng mã; bấm New rồi bỏ không tạo bản ghi hoặc cấp mã. | NOT RUN |
+| TC-ORG-18 | Admin/API; database thử | Gửi create với mã đợt/đề tài/hội đồng tự đặt; thử write đổi mã nội bộ hoặc mã trường trên bản ghi đã lưu. | Bị chặn bằng thông báo nghiệp vụ; chỉnh sửa qua API/import cũng không vượt được khóa mã. Mã dữ liệu cũ không bị đổi khi nâng cấp. | NOT RUN |
 
 ### 4.3. Đợt đồ án và đăng ký
 
@@ -131,7 +160,7 @@ Chạy ca tại giai đoạn ghi trong điều kiện. Sau khi thử nhập sai,
 
 | Mã | Điều kiện / vai trò | Các bước | Kết quả mong đợi | Kết quả thực tế |
 | --- | --- | --- | --- | --- |
-| TC-DOT-01 | BCN; đợt mới | Điền đủ mã/tên/niên khóa/học kỳ rồi lưu. | Chuẩn bị mở đợt, hiện Mở chọn đề tài. | NOT RUN |
+| TC-DOT-01 | BCN; đợt mới | New, kiểm tra ô mã rồi điền tên/niên khóa/học kỳ và lưu. | Ô mã chỉ đọc, trước lưu hiện Tự động khi lưu; sau lưu được cấp DOT-YYYY-NNNN và ở Chuẩn bị mở đợt. | NOT RUN |
 | TC-DOT-02 | BCN; chưa có điểm khóa | Thử `30/20/40`, rồi `-10/60/50`, mỗi lần lưu/hủy lỗi; thử `0/50/50`. | Hai bộ đầu bị chặn, bộ cuối hợp lệ. Khôi phục `30/20/50` trước test điểm. | NOT RUN |
 | TC-DOT-03 | BCN | Nhập kết thúc bảo vệ trước bắt đầu và lưu. | Bị chặn; cùng ngày được phép theo ràng buộc hiện tại. | NOT RUN |
 | TC-DOT-04 | BCN; Chuẩn bị | Bấm Mở chọn đề tài khi danh sách trống. Thêm A/B rồi bấm lại. | Danh sách trống bị chặn; có sinh viên thì đợt chuyển Đang chọn đề tài. | NOT RUN |
@@ -149,9 +178,9 @@ Chạy ca tại giai đoạn ghi trong điều kiện. Sau khi thử nhập sai,
 | Mã | Điều kiện / vai trò | Các bước | Kết quả mong đợi | Kết quả thực tế |
 | --- | --- | --- | --- | --- |
 | TC-TOP-01 | GV-HD; BCN | GV-HD đề xuất, BCN duyệt. Tạo bản khác cho nhánh Từ chối. | Sinh viên chọn được khi đề xuất đã duyệt và đợt đang mở chọn. | NOT RUN |
-| TC-TOP-02 | SV-A; GV-HD | Mở Ngân hàng đề tài, kiểm tra tạo/duyệt. | Theo ACL hiện tại hai vai trò chỉ đọc, không tạo hoặc duyệt đề xuất. | NOT RUN |
+| TC-TOP-02 | SV-A; GV-HD | Mở Ngân hàng đề tài, kiểm tra tạo/duyệt. | Được gửi đề xuất theo vai trò và giai đoạn; không được duyệt. Sinh viên phải có tên trong đợt và chưa được giao đề tài. | NOT RUN |
 | TC-TOP-03 | BCN; trước khi giao A | Tạo đề tài, thử chọn đăng ký chưa duyệt/bị từ chối. | Bộ chọn chỉ gợi ý đăng ký đã duyệt; không giao cho đăng ký chưa duyệt. | NOT RUN |
-| TC-TOP-04 | BCN; A đã có đề tài | Tạo đề tài mã mới nhưng cùng đăng ký A. | Chặn: mỗi đăng ký chỉ có một đề tài. | NOT RUN |
+| TC-TOP-04 | BCN; A đã có đề tài | Tạo đề tài khác cùng đăng ký A, để hệ thống sinh mã. | Chặn: mỗi đăng ký chỉ có một đề tài. | NOT RUN |
 | TC-TOP-05 | BCN; đề tài chưa khóa | Thử chọn nguồn đề xuất chưa duyệt hoặc thuộc đợt đối chứng; sau đó chọn nguồn đã duyệt cùng đợt. | Không gợi ý nguồn sai đợt/chưa duyệt; nguồn đúng lưu được. | NOT RUN |
 | TC-TOP-06 | SV-A | Sửa mô tả/link mã nguồn/demo của A, lưu/tải lại. Thử sửa tên/mã, GVHD, điểm, cờ duyệt. | Nội dung/link lưu được; trường quản lý chỉ đọc. | NOT RUN |
 | TC-TOP-07 | SV-B | Tìm A hoặc mở đường dẫn A sao chép từ phiên SV-A. | Không truy cập được A; không yêu cầu thông báo phải nguyên văn một loại lỗi. | NOT RUN |

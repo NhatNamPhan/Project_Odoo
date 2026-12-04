@@ -4,11 +4,12 @@ import io
 from PIL import Image
 from psycopg2.errors import ForeignKeyViolation, NotNullViolation, UniqueViolation
 from odoo.exceptions import AccessError, ValidationError
+from odoo.addons.quanly_datn.data.test_dataset_support import actor_code
 
 assert env.cr.dbname != 'datn_db', 'Use a database copy for ERD checks.'
 manager = env.ref('base.user_admin')
 student_model = env['quanly.sinhvien'].with_user(manager)
-teacher = env['quanly.giangvien'].search([('ma_gv', '=', 'GV01')], limit=1)
+teacher = env['quanly.giangvien'].search([('ma_gv', '=', actor_code(env, 'teacher'))], limit=1)
 assert teacher
 
 
@@ -29,7 +30,7 @@ for model in ('quanly.sinhvien', 'quanly.giangvien'):
         assert profile.email == profile.user_id.email
         assert profile.ho_ten == profile.user_id.name
         assert profile.sdt == profile.user_id.phone
-old = env['quanly.detai'].search([('ma_de_tai', '=', 'DT2026_01')], limit=1)
+old = env.ref('quanly_datn_test.topic_defense_ktpm_05', raise_if_not_found=False) or env.ref('quanly_datn.sample_topic_01', raise_if_not_found=False) or env['quanly.detai'].search([('ma_de_tai', '=', 'DT2026_01')], limit=1)
 assert old.diem_tong_ket == 9.39 and old.da_khoa_diem
 assert old.ngan_hang_de_tai_id.ten_de_tai == old.ten_de_tai
 assert old.ngan_hang_de_tai_id.trang_thai == 'da_chon'
@@ -68,12 +69,12 @@ assert manager.datn_role == 'bcn' and teacher.user_id.datn_role == 'giang_vien'
 print('PASS: required account, exclusive student role, unique normalized email, contact synchronization')
 
 batch = env['quanly.dotdoan'].with_user(manager).create({
-    'ma_dot': 'TEST_ERD_ALIGNMENT', 'ten_dot': 'ERD alignment test', 'nien_khoa': '2026',
+    'ten_dot': 'ERD alignment test', 'nien_khoa': '2026',
 })
 row = env['quanly.dangky'].with_user(manager).create({'dot_do_an_id': batch.id, 'sinh_vien_id': student.id})
 batch.action_mo_dang_ky()
 denied(ValidationError, lambda: env['quanly.detai'].with_user(manager).create({
-    'ma_de_tai': 'TEST_ERD_NO_SOURCE', 'ten_de_tai': 'Missing source',
+    'ten_de_tai': 'Missing source',
     'dang_ky_id': row.id, 'giang_vien_huong_dan_id': teacher.id,
 }))
 proposal = env['quanly.nganhangdetai'].with_user(teacher.user_id).create({
@@ -82,7 +83,7 @@ proposal = env['quanly.nganhangdetai'].with_user(teacher.user_id).create({
 proposal.with_user(manager).action_duyet()
 proposal.with_user(account).action_chon_de_tai()
 topic = env['quanly.detai'].with_user(manager).with_context(**row.action_giao_de_tai()['context']).create({
-    'ma_de_tai': 'TEST_ERD_ALIGNMENT',
+
 })
 assert topic.ngan_hang_de_tai_id == proposal and topic.giang_vien_huong_dan_id == teacher
 denied(ValidationError, lambda: topic.write({'ngan_hang_de_tai_id': False}))

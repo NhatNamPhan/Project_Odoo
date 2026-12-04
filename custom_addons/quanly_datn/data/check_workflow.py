@@ -13,10 +13,10 @@ def rejects(error_type, action):
 
 
 Topic = env['quanly.detai'].sudo()
-topic = Topic.search([('ma_de_tai', '=', 'DT2026_01')], limit=1)
+topic = env.ref('quanly_datn_test.topic_defense_ktpm_05', raise_if_not_found=False) or env.ref('quanly_datn.sample_topic_01', raise_if_not_found=False) or Topic.search([('ma_de_tai', '=', 'DT2026_01')], limit=1)
 student = topic.sinh_vien_id.user_id
 supervisor = topic.giang_vien_huong_dan_id.user_id
-other_lecturer = env['quanly.giangvien'].sudo().search([('ma_gv', '=', 'GV02')], limit=1).user_id
+other_lecturer = (env.ref('quanly_datn_test.teacher_khmt_01', raise_if_not_found=False) or env['quanly.giangvien'].sudo().search([('ma_gv', '=', 'GV02')], limit=1)).user_id
 assert topic and student and supervisor
 assert topic.diem_bao_cao_tb == 9.25, topic.diem_bao_cao_tb
 assert topic.diem_do_an_tb == 9.38, topic.diem_do_an_tb
@@ -41,7 +41,7 @@ report = topic.bao_cao_ids[:1]
 rejects(AccessError, lambda: report.with_user(student).write({'trang_thai': 'dat'}))
 rejects(AccessError, lambda: report.with_user(other_lecturer).write({'trang_thai': 'dat'}))
 
-missing = Topic.search([('ma_de_tai', '=', 'DT2026_02')], limit=1)
+missing = env.ref('quanly_datn_test.topic_progress_ktpm_09', raise_if_not_found=False) or env.ref('quanly_datn.sample_topic_02', raise_if_not_found=False) or Topic.search([('ma_de_tai', '=', 'DT2026_02')], limit=1)
 rejects(UserError, lambda: missing.with_user(missing.sinh_vien_id.user_id).action_gui_xac_nhan_bao_ve())
 
 recipient = env['quanly.nguoinhanthongbao'].sudo().search([

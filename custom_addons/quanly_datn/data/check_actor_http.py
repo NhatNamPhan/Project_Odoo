@@ -8,6 +8,7 @@ import sys
 from http.cookiejar import CookieJar
 from urllib.request import HTTPCookieProcessor, Request, build_opener
 from lxml import etree
+from test_dataset_support import LOGINS
 
 database = sys.argv[1] if len(sys.argv) > 1 else 'datn_db'
 port = int(sys.argv[2]) if len(sys.argv) > 2 else 8069
@@ -18,9 +19,9 @@ models = ['quanly.dotdoan', 'quanly.dangky', 'quanly.nganhangdetai', 'quanly.det
 
 for role, login, password in [
     ('BCN', 'admin@ute.udn.vn', 'admin'),
-    ('SV', '22115053122323', '123456'),
-    ('GVHD', 'GV01', '123456'),
-    ('Council', 'GV03', '123456'),
+    ('SV', LOGINS['student'], '123456'),
+    ('GVHD', LOGINS['teacher'], '123456'),
+    ('Council', LOGINS['council'], '123456'),
 ]:
     opener = build_opener(HTTPCookieProcessor(CookieJar()))
 

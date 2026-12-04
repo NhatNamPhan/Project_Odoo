@@ -3,12 +3,16 @@ from odoo import models, fields, api, _
 from odoo.exceptions import AccessError, UserError, ValidationError
 
 class DotDoAn(models.Model):
-    _inherit = 'quanly.ui.permissions'
+    _inherit = ['quanly.ui.permissions', 'quanly.auto.code']
     _name = 'quanly.dotdoan'
     _description = 'Đợt làm đồ án tốt nghiệp'
     _rec_name = 'ten_dot'
 
-    ma_dot = fields.Char(string='Mã đợt', required=True, copy=False)
+    _datn_auto_code_field = 'ma_dot'
+    _datn_code_sequence_xmlid = 'quanly_datn.seq_dotdoan'
+    _datn_fixed_code_fields = ('ma_dot', 'ma_hoc_phan')
+
+    ma_dot = fields.Char(string='Mã đợt', required=True, readonly=True, copy=False, default=lambda self: _('Tự động khi lưu'))
     ten_dot = fields.Char(string='Tên đợt làm đồ án', required=True)
     nien_khoa = fields.Char(string='Niên khóa', required=True)
     hoc_ky = fields.Selection([

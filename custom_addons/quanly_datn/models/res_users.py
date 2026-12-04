@@ -63,6 +63,21 @@ class ResUsers(models.Model):
             if lecturer and lecturer_group not in user.groups_id:
                 raise ValidationError(_('Hồ sơ giảng viên phải liên kết với tài khoản có vai trò Giảng viên.'))
 
+    @api.constrains('login')
+    def _check_datn_profile_login(self):
+        privileged = self.env['res.groups']
+        for xmlid in ('base.group_system', 'quanly_datn.group_datn_ban_chu_nhiem'):
+            group = self.env.ref(xmlid, raise_if_not_found=False)
+            if group:
+                privileged |= group
+        for user in self:
+            if user.id == SUPERUSER_ID or privileged & user.groups_id:
+                continue
+            for model, code_field in (('quanly.sinhvien', 'ma_sv'), ('quanly.giangvien', 'ma_gv')):
+                profile = self.env[model].sudo().search([('user_id', '=', user.id)], limit=1)
+                if profile and user.login != profile[code_field]:
+                    raise ValidationError(_('Tên đăng nhập phải giữ đúng mã sinh viên hoặc mã giảng viên do trường cấp.'))
+
     def write(self, vals):
         if set(vals) & {'datn_role', 'datn_email_key'}:
             raise AccessError(_('Vai trò và khóa email ĐATN do hệ thống quản lý.'))

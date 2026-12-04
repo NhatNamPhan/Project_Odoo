@@ -5,7 +5,7 @@
         <field name="model">quanly.hoidong</field>
         <field name="arch" type="xml">
             <list string="Hội đồng chấm bảo vệ">
-                <field name="ma_hoi_dong" />
+                <field name="ma_hoi_dong" readonly="1" />
                 <field name="ten_hoi_dong" />
                 <field name="chuyen_nganh_id" optional="hide" />
                 <field name="dot_do_an_id" optional="hide" />
@@ -41,7 +41,7 @@
                     <div class="oe_title">
                         <label for="ma_hoi_dong" string="Mã hội đồng" />
                         <h1>
-                            <field name="ma_hoi_dong" placeholder="VD: HD_CNTT_01" readonly="not ui_manager or trang_thai != 'du_thao'" />
+                            <field name="ma_hoi_dong" readonly="1" />
                         </h1>
                         <label for="ten_hoi_dong" string="Tên hội đồng" />
                         <h2>

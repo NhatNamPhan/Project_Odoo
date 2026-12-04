@@ -4,14 +4,16 @@ Usage: python3 check_erd_http.py datn_erd_alignment_test 8071
 """
 import base64
 import json
+import re
 import sys
 import uuid
 from http.cookiejar import CookieJar
 from urllib.error import HTTPError
 from urllib.request import HTTPCookieProcessor, Request, build_opener
+from test_dataset_support import LOGINS
 
 database = sys.argv[1]
-assert database.startswith('datn_erd_') and database != 'datn_db'
+assert database.startswith(('datn_erd_', 'datn_auto_codes_', 'datn_dataset_')) and database != 'datn_db'
 base_url = 'http://127.0.0.1:' + (sys.argv[2] if len(sys.argv) > 2 else '8071')
 run_id = uuid.uuid4().hex[:8].upper()
 prefix = 'RPC_ERD_' + run_id
@@ -59,9 +61,9 @@ class Client:
 
 
 admin = Client('admin@ute.udn.vn', 'admin')
-teacher = Client('GV01', '123456')
-old_student = Client('22115053122323', '123456')
-lecturer = admin.call('quanly.giangvien', 'search_read', [[['ma_gv', '=', 'GV01']]], fields=['user_id', 'chuyen_nganh_id'])[0]
+teacher = Client(LOGINS['teacher'], '123456')
+old_student = Client(LOGINS['student'], '123456')
+lecturer = admin.call('quanly.giangvien', 'search_read', [[['ma_gv', '=', LOGINS['teacher']]]], fields=['user_id', 'chuyen_nganh_id'])[0]
 classroom = admin.call('quanly.lopsinhhoat', 'search_read', [[['chuyen_nganh_id', '=', lecturer['chuyen_nganh_id'][0]]]], fields=['id'], limit=1)[0]
 profiles = []
 for suffix in ('A', 'B'):
@@ -74,7 +76,7 @@ admin.denied('res.users', 'write', [[lecturer['user_id'][0]], {'email': ' RPC.ER
 print('PASS HTTP: admin creates accounts without manual account selection; code/password login; duplicate email gives business error')
 
 batch = admin.call('quanly.dotdoan', 'create', [{
-    'ma_dot': prefix, 'ten_dot': 'HTTP ERD workflow', 'nien_khoa': '2026',
+    'ten_dot': 'HTTP ERD workflow', 'nien_khoa': '2026',
 }])
 rows = [admin.call('quanly.dangky', 'create', [{'dot_do_an_id': batch, 'sinh_vien_id': profile}]) for profile in profiles]
 proposal = teacher.call('quanly.nganhangdetai', 'create', [{'dot_do_an_id': batch, 'ten_de_tai': 'HTTP lecturer proposal'}])
@@ -88,14 +90,17 @@ admin.call('quanly.nganhangdetai', 'action_duyet', [[personal]])
 topics = []
 for index, row in enumerate(rows):
     action = admin.call('quanly.dangky', 'action_giao_de_tai', [[row]])
-    values = {'ma_de_tai': prefix + str(index)}
+    values = {}
     if index:
-        wrong = admin.call('quanly.giangvien', 'search_read', [[['ma_gv', '=', 'GV04']]], fields=['id'])[0]
+        wrong = admin.call('quanly.giangvien', 'search_read', [[['ma_gv', '=', LOGINS['outsider']]]], fields=['id'])[0]
         admin.denied('quanly.detai', 'create', [dict(values, giang_vien_huong_dan_id=wrong['id'])], 'cùng chuyên ngành', context=action['context'])
         values['giang_vien_huong_dan_id'] = lecturer['id']
+    admin.denied('quanly.detai', 'create', [dict(values, ma_de_tai='MANUAL')], 'tự sinh khi lưu', context=action['context'])
     topics.append(admin.call('quanly.detai', 'create', [values], context=action['context']))
-assigned = admin.call('quanly.detai', 'read', [topics], fields=['ngan_hang_de_tai_id', 'giang_vien_huong_dan_id'])
+assigned = admin.call('quanly.detai', 'read', [topics], fields=['ma_de_tai', 'ngan_hang_de_tai_id', 'giang_vien_huong_dan_id'])
 assert all(t['ngan_hang_de_tai_id'] and t['giang_vien_huong_dan_id'][0] == lecturer['id'] for t in assigned)
+assert all(re.fullmatch(r'DT-\d{4}-\d{4,}', t['ma_de_tai']) for t in assigned)
+assert len({t['ma_de_tai'] for t in assigned}) == 2
 print('PASS HTTP: lecturer proposal and student proposal both reach correct official sources and supervisors')
 
 period = admin.call('quanly.dotbaocao', 'create', [{'dot_do_an_id': batch, 'ten_dot_bao_cao': 'HTTP period', 'han_nop': '2026-12-10'}])

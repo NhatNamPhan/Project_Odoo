@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <record id="seq_dotdoan" model="ir.sequence">
+        <field name="name">ĐATN: Mã đợt đồ án</field>
+        <field name="code">quanly.dotdoan</field>
+        <field name="prefix">DOT-%(year)s-</field>
+        <field name="padding">4</field>
+        <field name="implementation">standard</field>
+        <field name="use_date_range">True</field>
+        <field name="company_id" eval="False"/>
+    </record>
+    <record id="seq_detai" model="ir.sequence">
+        <field name="name">ĐATN: Mã đề tài chính thức</field>
+        <field name="code">quanly.detai</field>
+        <field name="prefix">DT-%(year)s-</field>
+        <field name="padding">4</field>
+        <field name="implementation">standard</field>
+        <field name="use_date_range">True</field>
+        <field name="company_id" eval="False"/>
+    </record>
+    <record id="seq_hoidong" model="ir.sequence">
+        <field name="name">ĐATN: Mã hội đồng bảo vệ</field>
+        <field name="code">quanly.hoidong</field>
+        <field name="prefix">HD-%(year)s-</field>
+        <field name="padding">4</field>
+        <field name="implementation">standard</field>
+        <field name="use_date_range">True</field>
+        <field name="company_id" eval="False"/>
+    </record>
+</odoo>

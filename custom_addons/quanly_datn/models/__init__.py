@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 from . import ui_permissions
+from . import codes
 from . import res_users
 from . import to_chuc
 from . import nguoi_dung

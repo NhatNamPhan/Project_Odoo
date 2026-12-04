@@ -5,7 +5,7 @@
         <field name="model">quanly.dotdoan</field>
         <field name="arch" type="xml">
             <list string="Đợt làm đồ án">
-                <field name="ma_dot" />
+                <field name="ma_dot" readonly="1" />
                 <field name="ten_dot" />
                 <field name="nien_khoa" />
                 <field name="hoc_ky" />
@@ -33,11 +33,11 @@
                 <sheet>
                     <group>
                         <group string="Thông tin cơ bản">
-                            <field name="ma_dot" readonly="not ui_manager" />
+                            <field name="ma_dot" readonly="1" />
                             <field name="ten_dot" readonly="not ui_manager" />
                             <field name="nien_khoa" readonly="not ui_manager" />
                             <field name="hoc_ky" readonly="not ui_manager" />
-                            <field name="ma_hoc_phan" readonly="not ui_manager" />
+                            <field name="ma_hoc_phan" readonly="not ui_manager or id != False" />
                             <field name="ten_hoc_phan" readonly="not ui_manager" />
                         </group>
                         <group string="Kế hoạch thời gian">
@@ -98,7 +98,7 @@
                         <page string="Hội đồng bảo vệ">
                             <field name="hoi_dong_ids" readonly="not ui_manager" context="{'default_dot_do_an_id': id, 'form_view_ref': 'quanly_datn.view_hoidong_form'}">
                                 <list create="1" delete="0">
-                                    <field name="ma_hoi_dong" />
+                                    <field name="ma_hoi_dong" readonly="1" />
                                     <field name="ten_hoi_dong" />
                                     <field name="thoi_gian_bao_ve" />
                                     <field name="trang_thai" />

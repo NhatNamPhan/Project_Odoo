@@ -96,6 +96,10 @@ Tệp tải lên nằm trong `ir_attachment`/filestore. URL báo cáo được t
 
 Migration `18.0.1.12.0` đồng bộ liên hệ cũ, nối nguồn ngân hàng còn thiếu và tạo URL cho báo cáo. Nếu không tìm được một nguồn duy nhất phù hợp, migration đưa bản sao thông tin đề tài cũ vào nguồn Khoa, ghi rõ là dữ liệu chuyển đổi không xác định người đề xuất ban đầu. Migration không đổi điểm, trạng thái bảo vệ, giảng viên hướng dẫn, tên đăng nhập hoặc mật khẩu.
 
+Từ `18.0.1.13.0`, mã nội bộ được cấp khi lưu: đợt `DOT-YYYY-0001`, đề tài chính thức `DT-YYYY-0001`, hội đồng `HD-YYYY-0001`. Mỗi loại có bộ đếm theo năm, dùng PostgreSQL sequence của Odoo. New chỉ hiện **Tự động khi lưu**, không tiêu thụ số. Giao diện và server đều chặn nhập/đổi mã; nhân bản cấp mã mới. Bộ đếm không reset khi nâng cấp; migration giữ nguyên mã cũ và nối tiếp nếu đã có mã theo định dạng mới. Số có thể có khoảng trống khi hủy giao dịch, không được tái sử dụng bằng cách đặt lại bộ đếm.
+
+Mã sinh viên, mã giảng viên, mã lớp, mã chuyên ngành và mã học phần dùng mã trường cấp: nhập lúc tạo, khóa sau khi lưu. MSSV/mã GV tiếp tục làm tên đăng nhập; tên, lịch, thông tin liên hệ và các dữ liệu khác vẫn sửa theo quyền nghiệp vụ.
+
 ## 3. HƯỚNG DẪN CÀI ĐẶT & CHẠY HỆ THỐNG
 
 ### Yêu cầu tiên quyết:
@@ -132,7 +136,7 @@ Sinh viên nhập mã sinh viên, giảng viên nhập mã giảng viên; Admin 
 
 Đăng ký lớp học phần thực hiện trên cổng của trường. Sau khi chốt danh sách, BCN tạo đợt, bấm **Thêm sinh viên tham gia** và chọn các sinh viên đã đăng ký học phần. Chỉ sinh viên có tên trong danh sách Khoa đã thêm mới thấy đợt trong **Đợt đồ án của tôi**. Tạo hồ sơ ở **Tổ Chức & Người Dùng → Sinh viên / Giảng viên** để Odoo tạo tài khoản theo mã hồ sơ. Email dùng để liên hệ. Cơ sở dữ liệu demo có thể cấu hình mật khẩu tạm chung cho sinh viên qua tham số quản trị `quanly_datn.student_initial_password`. Khi tham số để trống, Odoo tạo mật khẩu ngẫu nhiên và quản trị viên đặt lại trước khi bàn giao. Có thể dùng hồ sơ đã có khi sinh viên tham gia đợt khác.
 
-Giảng viên gửi đề xuất ở **Ngân hàng đề tài**, BCN duyệt rồi bấm **Mở chọn đề tài**. Sinh viên mở **Đợt đồ án của tôi** và chọn giữa hai nhánh. Với đề tài có sẵn, mở ngân hàng và bấm **Chọn đề tài** trên đề tài đã duyệt đúng chuyên ngành. Chính giảng viên đề xuất sẽ hướng dẫn. Với đề xuất riêng, bấm **Tự đề xuất đề tài**; lựa chọn chuyển sang **Chờ duyệt đề xuất** và tự thành **Chờ giao đề tài** sau khi BCN duyệt. BCN mở **Giao đề tài**, nhập mã và chọn GVHD đúng chuyên ngành nếu là đề xuất của sinh viên. Nếu nhiều sinh viên chọn cùng một đề tài chung, BCN chọn một người nhận; những sinh viên còn lại sẽ thấy **Cần chọn lại**. Bấm **Bắt đầu thực hiện** sau khi giao đủ đề tài.
+Giảng viên gửi đề xuất ở **Ngân hàng đề tài**, BCN duyệt rồi bấm **Mở chọn đề tài**. Sinh viên mở **Đợt đồ án của tôi** và chọn giữa hai nhánh. Với đề tài có sẵn, mở ngân hàng và bấm **Chọn đề tài** trên đề tài đã duyệt đúng chuyên ngành. Chính giảng viên đề xuất sẽ hướng dẫn. Với đề xuất riêng, bấm **Tự đề xuất đề tài**; lựa chọn chuyển sang **Chờ duyệt đề xuất** và tự thành **Chờ giao đề tài** sau khi BCN duyệt. BCN mở **Giao đề tài**, chọn GVHD đúng chuyên ngành nếu là đề xuất của sinh viên rồi lưu; mã đề tài được cấp tự động. Nếu nhiều sinh viên chọn cùng một đề tài chung, BCN chọn một người nhận; những sinh viên còn lại sẽ thấy **Cần chọn lại**. Bấm **Bắt đầu thực hiện** sau khi giao đủ đề tài.
 GVHD duyệt báo cáo bằng **Đạt yêu cầu / Yêu cầu sửa và nộp lại / Không đạt**; sinh viên tạo bài nộp mới khi cần sửa.
 Sau khi GVHD xác nhận bảo vệ, đề tài ở **Đủ điều kiện chờ bảo vệ**. BCN lập hội đồng và thực hiện **Chốt lịch → Bắt đầu chấm / Tạo phiếu**.
 Trước khi bắt đầu chấm, BCN chuyển đợt sang **Giai đoạn bảo vệ**. GVHD lưu điểm hướng dẫn; với điểm 0, dùng **Xác nhận điểm GVHD** để phân biệt với điểm mặc định chưa nhập.
@@ -146,17 +150,27 @@ Phiếu đã xác nhận không được sửa hoặc hủy xác nhận, kể c�
 
 Khi sinh viên hủy học phần, BCN mở đợt → **Sinh viên tham gia → Hủy tham gia đợt**. Thao tác này chỉ dọn dữ liệu trong đợt đó và giữ tài khoản. Nếu xóa toàn bộ hồ sơ tại **Sinh viên → Actions → Delete**, các đăng ký và đề tài chưa có điểm được dọn trước, tài khoản sinh viên bị vô hiệu hóa. Đề tài do giảng viên đề xuất được trả về ngân hàng. Đề tài đã có điểm (kể cả điểm 0), đã chốt lịch bảo vệ hoặc thuộc đợt kết thúc được giữ để bảo toàn hồ sơ học tập; xóa cả nhóm sẽ bị chặn toàn bộ nếu có một hồ sơ không đủ điều kiện.
 
-Sau khi cài module vào một database thử nghiệm riêng, chạy dữ liệu mẫu rồi kiểm tra các luồng đăng ký, bảo vệ, chấm điểm và phân quyền:
+Bộ dữ liệu kiểm thử thay mới ngày **01/12/2026** trên `datn_db`: 3 chuyên ngành, 6 lớp, 12 giảng viên, 66 sinh viên, 5 đợt ở đủ giai đoạn, 72 đề xuất, 42 đề tài chính thức, 120 báo cáo PDF hợp lệ và 9 hội đồng. Mật khẩu ban đầu của SV/GV mới là `123456`; đăng nhập bằng MSSV/mã GV. Danh sách tài khoản và các bản ghi để test ngay nằm ở mục 1–2 của [DANH_SACH_TEST_CASE.md](DANH_SACH_TEST_CASE.md).
+
+`data/reset_test_dataset.py` là công cụ bảo trì **xóa và thay toàn bộ dữ liệu nghiệp vụ** theo yêu cầu rõ ràng. Công cụ không tự chạy khi cài/nâng cấp module; phải truyền chính xác tên database và chỉ commit sau khi kiểm tra dữ liệu thành công. Trước mỗi lần dùng phải sao lưu PostgreSQL cùng filestore, dựng thử trên bản sao và dừng web khi thay dữ liệu chính. Công cụ giữ Admin, cấu hình và bộ đếm mã; không đặt lại ID PostgreSQL. Không dùng công cụ này để chuẩn bị từng ca test thông thường.
+
+Để kiểm tra bộ dữ liệu hiện tại mà không tạo bản ghi thử:
 
 ```bash
-docker compose exec -T web bash -c "odoo shell -d TEN_DATABASE_THU < /mnt/extra-addons/quanly_datn/data/generate_sample_data.py"
+docker compose exec -T web python3 /mnt/extra-addons/quanly_datn/data/check_actor_http.py datn_db 8069
+docker compose exec -T web python3 /mnt/extra-addons/quanly_datn/data/check_test_dataset_http.py datn_db 8069
+```
+
+Để kiểm tra các ca có ghi/xóa, phục hồi bản sao database và filestore vào database thử nghiệm riêng rồi chạy:
+
+```bash
 docker compose exec -T web bash -c "odoo shell -d TEN_DATABASE_THU < /mnt/extra-addons/quanly_datn/data/check_workflow.py"
 docker compose exec -T web bash -c "odoo shell -d TEN_DATABASE_THU < /mnt/extra-addons/quanly_datn/data/check_full_cycle.py"
 docker compose exec -T web bash -c "odoo shell -d TEN_DATABASE_THU < /mnt/extra-addons/quanly_datn/data/check_defense_completion.py"
 docker compose exec -T web bash -c "odoo shell -d TEN_DATABASE_THU < /mnt/extra-addons/quanly_datn/data/check_actor_ui.py"
 ```
 
-Script kiểm tra không gọi `commit`, nên các thay đổi trong lúc kiểm tra được rollback khi thoát Odoo shell. Dữ liệu mẫu và mật khẩu tạm chung chỉ dành cho database thử nghiệm.
+Script kiểm tra ORM không gọi `commit`, nên các bản ghi thử được rollback khi thoát Odoo shell; số sequence PostgreSQL đã cấp vẫn được tiêu thụ. Chỉ chạy các bài có tạo dữ liệu trên database thử nghiệm riêng. `check_erd_http.py` có lưu bản ghi thử; không chạy trên database chính. `generate_sample_data.py` là bộ mẫu cũ tối giản, không được dùng để ghi đè bộ dữ liệu hiện tại. Mật khẩu tạm chung dành cho dữ liệu kiểm thử.
 
 ## 5. QUY CHUẨN COMMIT GIT
 

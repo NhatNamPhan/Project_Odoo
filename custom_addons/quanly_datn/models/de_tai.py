@@ -3,12 +3,16 @@ from odoo import models, fields, api, _
 from odoo.exceptions import AccessError, UserError, ValidationError
 
 class DeTai(models.Model):
-    _inherit = 'quanly.ui.permissions'
+    _inherit = ['quanly.ui.permissions', 'quanly.auto.code']
     _name = 'quanly.detai'
     _description = 'Đề tài tốt nghiệp chính thức'
     _rec_name = 'ten_de_tai'
 
-    ma_de_tai = fields.Char(string='Mã đề tài', required=True, copy=False)
+    _datn_auto_code_field = 'ma_de_tai'
+    _datn_code_sequence_xmlid = 'quanly_datn.seq_detai'
+    _datn_fixed_code_fields = ('ma_de_tai',)
+
+    ma_de_tai = fields.Char(string='Mã đề tài', required=True, readonly=True, copy=False, default=lambda self: _('Tự động khi lưu'))
     ten_de_tai = fields.Char(string='Tên đề tài tốt nghiệp', required=True)
     mo_ta = fields.Text(string='Mô tả chi tiết nội dung')
 
