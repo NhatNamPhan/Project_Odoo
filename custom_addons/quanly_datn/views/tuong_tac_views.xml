@@ -31,6 +31,7 @@
                     <group>
                         <group>
                             <field name="dot_do_an_id" />
+                            <field name="dot_bao_cao_id" readonly="1" invisible="not dot_bao_cao_id" />
                             <field name="nguoi_gui_id" readonly="1" />
                         </group>
                         <group>

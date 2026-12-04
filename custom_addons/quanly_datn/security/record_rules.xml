@@ -1,5 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
+    <record id="rule_bcn_all_dotbaocao" model="ir.rule">
+        <field name="name">BCN: all report periods</field>
+        <field name="model_id" ref="model_quanly_dotbaocao"/>
+        <field name="groups" eval="[(4, ref('group_datn_ban_chu_nhiem'))]"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+    </record>
+    <record id="rule_sv_assigned_dotbaocao" model="ir.rule">
+        <field name="name">Sinh viên: mốc báo cáo của đợt có tên trong danh sách</field>
+        <field name="model_id" ref="model_quanly_dotbaocao"/>
+        <field name="groups" eval="[(4, ref('group_datn_sinh_vien'))]"/>
+        <field name="domain_force">[('dot_do_an_id.dang_ky_ids', 'any', [('sinh_vien_id.user_id', '=', user.id), ('trang_thai', '=', 'da_duyet')])]</field>
+    </record>
+    <record id="rule_gv_assigned_dotbaocao" model="ir.rule">
+        <field name="name">Giảng viên: mốc báo cáo của đợt được phân công</field>
+        <field name="model_id" ref="model_quanly_dotbaocao"/>
+        <field name="groups" eval="[(4, ref('group_datn_giang_vien'))]"/>
+        <field name="domain_force">['|', ('dot_do_an_id.dang_ky_ids.de_tai_ids.giang_vien_huong_dan_id.user_id', '=', user.id), ('dot_do_an_id.hoi_dong_ids.thanh_vien_ids.giang_vien_id.user_id', '=', user.id)]</field>
+    </record>
     <!-- BCN manages every record. As this group implies the lecturer group, this rule
          also ensures its members are not constrained by lecturer-specific rules. -->
     <record id="rule_bcn_all_giangvien" model="ir.rule"><field name="name">BCN: all lecturers</field><field name="model_id" ref="model_quanly_giangvien"/><field name="groups" eval="[(4, ref('group_datn_ban_chu_nhiem'))]"/><field name="domain_force">[(1, '=', 1)]</field></record>

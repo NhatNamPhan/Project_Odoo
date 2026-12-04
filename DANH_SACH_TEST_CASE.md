@@ -1,12 +1,12 @@
 # TEST CASE THỦ CÔNG — QUẢN LÝ ĐỒ ÁN TỐT NGHIỆP
 
-**Module:** `quanly_datn`, Odoo 18, source đối chiếu `18.0.1.13.0`.
+**Module:** `quanly_datn`, Odoo 18, source đối chiếu `18.0.1.16.0`.
 
 **Truy cập:** [http://localhost:8069/web/login?db=datn_db](http://localhost:8069/web/login?db=datn_db).
 
 **Mục đích:** checklist để người dùng tự test. Các ô `NOT RUN` chưa được xác nhận PASS. Không suy ra mọi chức năng đã đúng từ các bộ kiểm thử tự động trước đó.
 
-**Tổng cộng 108 mục:** 16 bước toàn luồng (mục 3), 81 ca chức năng/giao diện (mục 4), 6 tiêu chí cần xác minh thêm (mục 5), 5 ca API nâng cao (mục 6).
+**Tổng cộng 115 mục:** 16 bước toàn luồng (mục 3), 88 ca chức năng/giao diện (mục 4), 6 tiêu chí cần xác minh thêm (mục 5), 5 ca API nâng cao (mục 6).
 
 ## 1. Quy ước và tài khoản
 
@@ -97,8 +97,8 @@ Chạy theo thứ tự. Với các nhánh lỗi ở mục 4, thực hiện tại
 | E2E-02 | GV-HD / BCN | GV-HD gửi đề xuất A trong Ngân hàng đề tài. BCN duyệt rồi Mở chọn đề tài. | Đề xuất chờ duyệt trước khi BCN xử lý. Sau khi đợt mở, A thấy đề xuất đã duyệt. | NOT RUN |
 | E2E-03 | SV-A/B / BCN | A chọn đề tài có sẵn. B bấm Tự đề xuất đề tài ngay trên đợt, nhập và lưu. BCN duyệt đề xuất B. | A chờ giao. B chờ duyệt, sau duyệt tự chuyển Chờ giao đề tài. | NOT RUN |
 | E2E-04 | BCN | Mở từng đề tài và bấm Giao đề tài. Kiểm tra GVHD ở A, chọn GVHD Lê Anh Dũng ở B rồi lưu. | Mã đề tài tự sinh và chỉ đọc. A cố định GVHD là người đề xuất. Bộ chọn của B chỉ hiện GVHD cùng chuyên ngành và server chặn lưu sai chuyên ngành. Sau lưu, cả hai thấy đề tài chính thức. | NOT RUN |
-| E2E-05 | BCN | Tạo hai đợt báo cáo chính và một đối chứng. Trên đợt chính bấm Bắt đầu thực hiện. | Đợt chính thành Đang thực hiện đồ án. | NOT RUN |
-| E2E-06 | SV-A/B | Mỗi người dùng Nộp báo cáo tiến độ → New, nộp tệp cho từng đợt 1 và 2. | 4 bài, mỗi cặp đề tài/đợt báo cáo có phiên bản 1, chờ duyệt. Đợt 1 không trễ; đợt 2 trễ. | NOT RUN |
+| E2E-05 | BCN | Tạo hai đợt báo cáo chính và một đối chứng. Trên đợt chính bấm Bắt đầu thực hiện. | Đợt chính thành Đang thực hiện đồ án; A/B nhận thông báo có mốc và hạn nộp trong Thông báo của tôi. | NOT RUN |
+| E2E-06 | SV-A/B | Mở Đợt đồ án của tôi → đúng đợt → Nộp báo cáo. Tại từng mốc bấm Nộp báo cáo, tải tệp rồi lưu. | Đề tài/mốc điền sẵn đúng người. 4 bài, mỗi cặp đề tài/mốc có phiên bản 1, chờ duyệt. Đợt 1 không trễ; đợt 2 trễ. Danh sách mốc hiện bài mới nhất và trạng thái. | NOT RUN |
 | E2E-07 | GV-HD | Mở 4 bài, nhập nhận xét và bấm Đạt yêu cầu. | Cả 4 bài đạt; nhận xét còn khi tải lại. | NOT RUN |
 | E2E-08 | SV-A/B | Mỗi người mở đề tài mình, bấm Gửi yêu cầu bảo vệ. | Thành Chờ GVHD xác nhận bảo vệ. | NOT RUN |
 | E2E-09 | GV-HD | Bấm Xác nhận đủ điều kiện bảo vệ từng đề tài; nhập điểm GVHD A=`8`, B=`7`, lưu. Nếu cho điểm 0, bấm Xác nhận điểm GVHD để xác nhận đó là điểm 0 thực sự. | Chờ bảo vệ, cờ đồng ý bật; điểm lưu đúng, Đã nhập điểm GVHD bật. | NOT RUN |
@@ -187,7 +187,7 @@ Chạy ca tại giai đoạn ghi trong điều kiện. Sau khi thử nhập sai,
 
 ### 4.5. Cấu hình, nộp và duyệt báo cáo
 
-Đường dẫn: **Đề Tài & Tiến Độ → Cấu hình đợt báo cáo / Nộp báo cáo tiến độ**.
+BCN: **Đề Tài & Tiến Độ → Cấu hình đợt báo cáo**. Sinh viên: **Đợt đồ án của tôi → mở đợt → Nộp báo cáo**, hoặc **Đề Tài & Tiến Độ → Các mốc báo cáo của tôi**. Menu **Nộp báo cáo tiến độ** vẫn cho xem các bài đã nộp.
 
 | Mã | Điều kiện / vai trò | Các bước | Kết quả mong đợi | Kết quả thực tế |
 | --- | --- | --- | --- | --- |
@@ -201,6 +201,13 @@ Chạy ca tại giai đoạn ghi trong điều kiện. Sau khi thử nhập sai,
 | TC-REP-08 | SV-A; hạn 1 ngày mai, hạn 2 hôm qua | Nộp vào cả hai đợt; đối chiếu Nộp trễ. | Đợt 1 False, đợt 2 True theo ngày Việt Nam. Không yêu cầu tick phải màu đỏ. | NOT RUN |
 | TC-REP-09 | GV-HD hoặc BCN | Tải tệp đã nộp, mở bằng ứng dụng đọc. | Đúng tên/nội dung tệp thật. Không dùng file mẫu giả để kết luận lỗi tải file. | NOT RUN |
 | TC-REP-10 | SV-A; A Chờ xác nhận/Chờ bảo vệ | Tạo bài báo cáo mới cho A. | Bị chặn: chỉ nộp khi đề tài Đang thực hiện. | NOT RUN |
+| TC-REP-11 | BCN; A/B trong danh sách | Tạo mốc báo cáo mới. SV mở Thông Báo → Thông báo của tôi. | Có thông báo tên mốc, hạn nộp và hướng dẫn nộp; người gửi là BCN tạo mốc. SV thêm vào danh sách sau đó cũng nhận thông báo của các mốc đã cấu hình. | NOT RUN |
+| TC-REP-12 | SV-A; đã giao đề tài, đợt thực hiện | Mở đợt của mình → Nộp báo cáo → chọn mốc → Nộp báo cáo → tải PDF/Word → lưu; GVHD yêu cầu sửa, SV nộp lại. | Form điền sẵn đúng đề tài/mốc. Danh sách hiện trạng thái và bài mới nhất; bản sửa là phiên bản tiếp theo. | NOT RUN |
+| TC-REP-13 | SV-C ngoài danh sách đợt chính | Mở Các mốc báo cáo của tôi; tìm mốc đợt chính hoặc thử mở bằng URL đã biết. | Không tìm/đọc/nộp được mốc của đợt không tham gia. | NOT RUN |
+| TC-REP-14 | BCN; đã thông báo mốc | Đổi hạn nộp và lưu; sau đó lưu lại cùng giá trị. | Có thông báo cập nhật hạn mới; lưu không đổi nội dung không gửi lặp. | NOT RUN |
+| TC-REP-15 | BCN; còn đề tài chưa nộp/duyệt báo cáo hoặc chưa được GVHD xét | Bấm Bắt đầu bảo vệ, xác nhận. | Bị chặn, nêu đề tài chưa xử lý; đợt còn Đang thực hiện. Sau khi tất cả được xét và báo cáo đạt thì chuyển được. | NOT RUN |
+| TC-REP-16 | GVHD; bài chờ duyệt hoặc đã đạt nhưng đề tài chưa xác nhận bảo vệ | Mở đợt → mốc báo cáo → Xem bài nộp → Nhận xét. Hoặc từ hộp thoại bài nộp bấm Nhập nhận xét. Nhập phản hồi và lưu, rồi đăng nhập SV xem lại. | Bài mở ở màn hình chính, nhập/lưu được nhận xét. SV đọc được phản hồi; tệp, ngày nộp, phiên bản và trạng thái duyệt giữ nguyên nếu chỉ sửa nhận xét. SV/GV khác không sửa được; bài đã dùng xác nhận bảo vệ vẫn khóa. | NOT RUN |
+| TC-REP-17 | SV; bản mới nhất được yêu cầu sửa, đề tài đang thực hiện | Mở bài → Sửa và nộp lại → chọn tệp đã sửa → lưu. Sau đó mở lại bản cũ và bấm Xem bản mới nhất. | Form có đúng đề tài/mốc, tệp trống để chọn bản sửa, số phiên bản kế tiếp. Sau lưu có bản mới chờ duyệt; tệp/nhận xét cũ còn nguyên. Bản cũ được phân biệt rõ, không có nút nộp lại gây trùng khi đã có bản mới đang chờ. | NOT RUN |
 
 ### 4.6. Điều kiện bảo vệ và nhánh từ chối
 

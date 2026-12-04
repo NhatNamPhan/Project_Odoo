@@ -13,6 +13,7 @@ class ThongBao(models.Model):
     noi_dung = fields.Html(string='Nội dung thông báo', required=True)
     nguoi_gui_id = fields.Many2one('res.users', string='Người gửi', default=lambda self: self.env.user, required=True)
     dot_do_an_id = fields.Many2one('quanly.dotdoan', string='Đợt đồ án liên quan')
+    dot_bao_cao_id = fields.Many2one('quanly.dotbaocao', string='Mốc báo cáo', readonly=True, copy=False, ondelete='set null')
     ngay_tao = fields.Datetime(string='Thời gian gửi', default=fields.Datetime.now, readonly=True)
 
     tep_ids = fields.One2many('quanly.tepthongbao', 'thong_bao_id', string='Tệp đính kèm thông báo')
@@ -61,12 +62,20 @@ class ThongBao(models.Model):
     def write(self, vals):
         if set(vals) & {'nguoi_gui_id', 'ngay_tao'}:
             raise UserError(_('Không được thay đổi người gửi hoặc thời gian gửi thông báo.'))
+        if 'dot_bao_cao_id' in vals:
+            raise UserError(_('Không được thay đổi mốc báo cáo gắn với thông báo đã gửi.'))
         if 'dot_do_an_id' in vals and any(record.nguoi_nhan_ids for record in self):
             raise UserError(_('Không thể đổi đợt đồ án sau khi thông báo đã có người nhận.'))
         result = super().write(vals)
         if 'dot_do_an_id' in vals:
             self._tao_nguoi_nhan_tu_dot_do_an()
         return result
+
+    @api.constrains('dot_do_an_id', 'dot_bao_cao_id')
+    def _check_report_period_batch(self):
+        for notice in self:
+            if notice.dot_bao_cao_id and notice.dot_bao_cao_id.dot_do_an_id != notice.dot_do_an_id:
+                raise ValidationError(_('Mốc báo cáo phải thuộc đúng đợt đồ án của thông báo.'))
 
     def action_dong_bo_nguoi_nhan(self):
         if not self._is_bcn():

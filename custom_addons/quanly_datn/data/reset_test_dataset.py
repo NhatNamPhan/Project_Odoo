@@ -408,7 +408,7 @@ class Dataset:
     def validate(self):
         from PyPDF2 import PdfReader
         counts = {}
-        expected = {'chuyennganh':3,'lopsinhhoat':6,'giangvien':12,'sinhvien':66,'dotdoan':5,'dangky':60,'nganhangdetai':72,'detai':42,'dotbaocao':9,'baocao':120,'hoidong':9,'hoidonggiangvien':27,'phieuchamdiem':60,'hinhanhdetai':26,'thongbao':6,'tepthongbao':3,'tinnhan':32}
+        expected = {'chuyennganh':3,'lopsinhhoat':6,'giangvien':12,'sinhvien':66,'dotdoan':5,'dangky':60,'nganhangdetai':72,'detai':42,'dotbaocao':9,'baocao':120,'hoidong':9,'hoidonggiangvien':27,'phieuchamdiem':60,'hinhanhdetai':26,'thongbao':15,'tepthongbao':3,'tinnhan':32}
         for model,count in expected.items():
             counts[model] = self.env['quanly.'+model].search_count([])
             assert counts[model]==count,(model,counts[model],count)

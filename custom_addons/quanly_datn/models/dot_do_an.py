@@ -98,6 +98,12 @@ class DotDoAn(models.Model):
                     lambda row: row.trang_thai == 'cho_duyet' or (row.trang_thai == 'da_duyet' and not row.de_tai_ids)
                 ):
                     raise UserError(_('Hãy rà soát danh sách và giao đề tài cho tất cả sinh viên tham gia trước khi bắt đầu thực hiện.'))
+                if vals['trang_thai'] == 'dang_bao_ve':
+                    topics = self.env['quanly.detai'].search([('dot_do_an_id', '=', rec.id)])
+                    pending = topics.filtered(lambda topic: topic.trang_thai not in ('cho_bao_ve', 'khong_duoc_bao_ve'))
+                    if not topics or pending:
+                        raise UserError(_('Chưa thể bắt đầu bảo vệ. Cần nộp và duyệt báo cáo, sau đó GVHD xác nhận hoặc từ chối bảo vệ cho tất cả đề tài. Đề tài chưa xử lý: %s', ', '.join(pending.mapped('ma_de_tai')) or _('Chưa có đề tài.')))
+                    topics.filtered(lambda topic: topic.trang_thai == 'cho_bao_ve')._check_bao_cao_dat()
                 if vals['trang_thai'] == 'ket_thuc':
                     if rec.hoi_dong_ids.filtered(lambda hd: hd.trang_thai != 'hoan_thanh'):
                         raise UserError(_('Cần hoàn thành các hội đồng trước khi kết thúc đợt.'))
@@ -261,7 +267,11 @@ class DangKy(models.Model):
                     raise UserError(_('Sinh viên phải có tài khoản đang hoạt động thuộc nhóm Sinh viên.'))
                 vals['trang_thai'] = 'da_duyet'
                 vals['de_tai_chon_id'] = False
-        return super().create(vals_list)
+        records = super().create(vals_list)
+        self.env['quanly.thongbao'].search([
+            ('dot_do_an_id', 'in', records.mapped('dot_do_an_id').ids), ('dot_bao_cao_id', '!=', False),
+        ])._tao_nguoi_nhan_tu_dot_do_an()
+        return records
 
     def _withdrawal_proposals(self):
         proposals = self.env['quanly.nganhangdetai']
@@ -377,6 +387,21 @@ class DangKy(models.Model):
             'type': 'ir.actions.act_window', 'name': _('Tự đề xuất đề tài'),
             'res_model': bank._name, 'views': [(False, 'form')], 'target': 'current',
             'context': {'default_dot_do_an_id': self.dot_do_an_id.id},
+        }
+
+    def action_open_report_periods(self):
+        self.ensure_one()
+        self.check_access('read')
+        if not self.env['quanly.dotbaocao']._is_student_actor() or self.sinh_vien_id.user_id != self.env.user:
+            raise AccessError(_('Chỉ sinh viên được xem các mốc báo cáo từ hồ sơ của mình.'))
+        if not self.da_giao_de_tai:
+            raise UserError(_('Bạn chưa được giao đề tài chính thức.'))
+        return {
+            'type': 'ir.actions.act_window', 'name': _('Các mốc báo cáo của tôi'),
+            'res_model': 'quanly.dotbaocao', 'view_mode': 'list,form', 'target': 'current',
+            'domain': [('dot_do_an_id', '=', self.dot_do_an_id.id)],
+            'context': {'default_dot_do_an_id': self.dot_do_an_id.id},
+            'help': _('Khoa chưa cấu hình mốc báo cáo cho đợt này. Bạn sẽ nhận thông báo khi có kế hoạch nộp.'),
         }
 
     @api.depends('sinh_vien_id.ho_ten', 'dot_do_an_id.ten_dot')

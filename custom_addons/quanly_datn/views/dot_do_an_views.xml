@@ -26,7 +26,7 @@
                             invisible="not id or not ui_manager or trang_thai not in ('chuan_bi', 'dang_dang_ky')" />
                     <button name="action_mo_dang_ky" type="object" string="Mở chọn đề tài" class="btn-primary" groups="quanly_datn.group_datn_ban_chu_nhiem" invisible="not ui_manager or (trang_thai != 'chuan_bi')" confirm="Cho phép sinh viên trong danh sách chọn đề tài đã được duyệt?" />
                     <button name="action_bat_dau_thuc_hien" type="object" string="Bắt đầu thực hiện" groups="quanly_datn.group_datn_ban_chu_nhiem" invisible="not ui_manager or (trang_thai != 'dang_dang_ky')" confirm="Đóng chọn đề tài và chuyển sang thực hiện đồ án?" />
-                    <button name="action_bat_dau_bao_ve" type="object" string="Bắt đầu bảo vệ" groups="quanly_datn.group_datn_ban_chu_nhiem" invisible="not ui_manager or (trang_thai != 'dang_thuc_hien')" />
+                    <button name="action_bat_dau_bao_ve" type="object" string="Bắt đầu bảo vệ" groups="quanly_datn.group_datn_ban_chu_nhiem" invisible="not ui_manager or (trang_thai != 'dang_thuc_hien')" confirm="Chuyển đợt sang giai đoạn bảo vệ? Tất cả đề tài phải được GVHD xác nhận hoặc từ chối bảo vệ sau khi xét báo cáo." />
                     <button name="action_ket_thuc" type="object" string="Kết thúc đợt" groups="quanly_datn.group_datn_ban_chu_nhiem" invisible="not ui_manager or (trang_thai != 'dang_bao_ve')" confirm="Xác nhận kết thúc đợt đồ án?" />
                     <field name="trang_thai" widget="statusbar" statusbar_visible="chuan_bi,dang_dang_ky,dang_thuc_hien,dang_bao_ve,ket_thuc" readonly="1" />
                 </header>
@@ -92,6 +92,8 @@
                                     <field name="ten_dot_bao_cao" />
                                     <field name="han_nop" />
                                     <field name="la_ban_cuoi" />
+                                    <button name="action_open_submissions" type="object" string="Xem bài nộp"
+                                            groups="quanly_datn.group_datn_giang_vien" />
                                 </list>
                             </field>
                         </page>
@@ -128,6 +130,10 @@
                 <field name="ngay_dang_ky" />
                 <field name="trang_thai" />
                 <field name="ui_manager" column_invisible="1" />
+                <button name="action_open_report_periods" type="object" string="Nộp báo cáo" class="btn-primary"
+                        groups="quanly_datn.group_datn_sinh_vien,!quanly_datn.group_datn_ban_chu_nhiem"
+                        invisible="not da_giao_de_tai or giai_doan_dot not in ('dang_thuc_hien', 'dang_bao_ve')" />
+                <field name="da_giao_de_tai" column_invisible="1" />
                 <button name="action_duyet" type="object" string="Xác nhận có trong danh sách" groups="quanly_datn.group_datn_ban_chu_nhiem" invisible="not ui_manager or trang_thai != 'cho_duyet'" />
                 <button name="action_tu_choi" type="object" string="Xác nhận không có trong danh sách" groups="quanly_datn.group_datn_ban_chu_nhiem" invisible="not ui_manager or trang_thai != 'cho_duyet'" confirm="Xác nhận từ chối đăng ký này?" />
                 <button name="action_giao_de_tai" string="Giao đề tài" type="object" groups="quanly_datn.group_datn_ban_chu_nhiem" class="btn-primary" invisible="trang_thai_giao_de_tai != 'cho_giao'" />
@@ -142,6 +148,9 @@
         <field name="arch" type="xml">
             <form string="Sinh viên tham gia đợt">
                 <header>
+                    <button name="action_open_report_periods" type="object" string="Nộp báo cáo" class="btn-primary"
+                            groups="quanly_datn.group_datn_sinh_vien,!quanly_datn.group_datn_ban_chu_nhiem"
+                            invisible="not id or not da_giao_de_tai or giai_doan_dot not in ('dang_thuc_hien', 'dang_bao_ve')" />
                     <button name="action_open_topic_bank" type="object" string="Mở ngân hàng đề tài" class="btn-primary" groups="quanly_datn.group_datn_sinh_vien,!quanly_datn.group_datn_ban_chu_nhiem" invisible="not id or giai_doan_dot not in ('chuan_bi', 'dang_dang_ky') or da_giao_de_tai" />
                     <button name="action_tu_de_xuat" type="object" string="Tự đề xuất đề tài"
                             groups="quanly_datn.group_datn_sinh_vien,!quanly_datn.group_datn_ban_chu_nhiem"
