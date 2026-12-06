@@ -54,7 +54,8 @@ for position,student in enumerate(students):
     upload=student.call('quanly.dotbaocao','action_nop_bao_cao',[[period['id']]])
     defaults=student.call('quanly.baocao','default_get',[['de_tai_id','dot_bao_cao_id']],context=upload['context'])
     saved=student.call('quanly.baocao','web_save',[[],dict(defaults,ten_tep='Bai_nop_TEST.pdf',file_bao_cao=payload)],specification={'id':{},'trang_thai':{},'url_tep':{}})[0]
-    assert saved['trang_thai']=='dang_cho'
+    assert saved['trang_thai']=='nhap'
+    student.call('quanly.baocao','action_nop_bao_cao',[[saved['id']]])
     with student.opener.open(url+saved['url_tep'],timeout=40) as response:
         assert response.read()==base64.b64decode(payload)
     mine=student.call('quanly.dotbaocao','read',[[period['id']]],fields=['trang_thai_bai_nop','bai_nop_moi_nhat_id'])[0]

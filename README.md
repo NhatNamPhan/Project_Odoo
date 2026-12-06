@@ -45,7 +45,8 @@ Project_Odoo/
         │   ├── de_tai.py           # Đề tài, Hình ảnh demo lưu chiểu
         │   ├── bao_cao.py          # Đợt báo cáo, Nộp báo cáo định kỳ
         │   ├── hoi_dong.py         # Hội đồng, Hội đồng giảng viên, Phiếu chấm điểm
-        │   └── tuong_tac.py        # Tin nhắn trao đổi, Thông báo
+        │   ├── tuong_tac.py        # Tin nhắn trao đổi, Thông báo
+        │   └── workspace.py        # Tổng quan công việc theo vai trò
         ├── security/
         │   ├── security_groups.xml # Nhóm quyền: Sinh viên, Giảng viên, BCN Khoa
         │   └── ir.model.access.csv # Bảng phân quyền CRUD chi tiết
@@ -58,7 +59,7 @@ Project_Odoo/
         │   └── hoi_dong_views.xml
         ├── reports/                # Khung trống, chưa có báo cáo QWeb
         ├── wizard/                 # Hộp thoại thêm sinh viên từ danh sách học phần
-        └── static/                 # Biểu tượng module
+        └── static/                 # Biểu tượng và giao diện Owl Tổng quan
 ```
 
 ---
@@ -132,15 +133,21 @@ Mã sinh viên, mã giảng viên, mã lớp, mã chuyên ngành và mã học p
 
 ## 4. KIỂM TRA NGHIỆP VỤ
 
-Sinh viên nhập mã sinh viên, giảng viên nhập mã giảng viên; Admin dùng tên đăng nhập hiện tại. Khi mở địa chỉ gốc, sinh viên vào **Sinh viên tham gia**, còn BCN và giảng viên vào **Đề tài tốt nghiệp**. Đường dẫn trực tiếp vẫn mở đúng bản ghi hoặc ứng dụng được yêu cầu.
+Sinh viên nhập mã sinh viên, giảng viên nhập mã giảng viên; Admin dùng tên đăng nhập hiện tại. Khi mở địa chỉ gốc, các vai trò vào **Tổng quan → Công việc của tôi** của module Quản Lý Đồ Án. Màn hình có số lượng cần xử lý, việc cần làm, đợt liên quan và 12 thông báo gần nhất theo quyền; tự làm mới mỗi 30 giây khi đang mở. Đường dẫn trực tiếp vẫn mở đúng bản ghi hoặc ứng dụng được yêu cầu.
 
 Đăng ký lớp học phần thực hiện trên cổng của trường. Sau khi chốt danh sách, BCN tạo đợt, bấm **Thêm sinh viên tham gia** và chọn các sinh viên đã đăng ký học phần. Chỉ sinh viên có tên trong danh sách Khoa đã thêm mới thấy đợt trong **Đợt đồ án của tôi**. Tạo hồ sơ ở **Tổ Chức & Người Dùng → Sinh viên / Giảng viên** để Odoo tạo tài khoản theo mã hồ sơ. Email dùng để liên hệ. Cơ sở dữ liệu demo có thể cấu hình mật khẩu tạm chung cho sinh viên qua tham số quản trị `quanly_datn.student_initial_password`. Khi tham số để trống, Odoo tạo mật khẩu ngẫu nhiên và quản trị viên đặt lại trước khi bàn giao. Có thể dùng hồ sơ đã có khi sinh viên tham gia đợt khác.
 
 Giảng viên gửi đề xuất ở **Ngân hàng đề tài**, BCN duyệt rồi bấm **Mở chọn đề tài**. Sinh viên mở **Đợt đồ án của tôi** và chọn giữa hai nhánh. Với đề tài có sẵn, mở ngân hàng và bấm **Chọn đề tài** trên đề tài đã duyệt đúng chuyên ngành. Chính giảng viên đề xuất sẽ hướng dẫn. Với đề xuất riêng, bấm **Tự đề xuất đề tài**; lựa chọn chuyển sang **Chờ duyệt đề xuất** và tự thành **Chờ giao đề tài** sau khi BCN duyệt. BCN mở **Giao đề tài**, chọn GVHD đúng chuyên ngành nếu là đề xuất của sinh viên rồi lưu; mã đề tài được cấp tự động. Nếu nhiều sinh viên chọn cùng một đề tài chung, BCN chọn một người nhận; những sinh viên còn lại sẽ thấy **Cần chọn lại**. Bấm **Bắt đầu thực hiện** sau khi giao đủ đề tài.
-GVHD duyệt báo cáo bằng **Đạt yêu cầu / Yêu cầu sửa và nộp lại / Không đạt**; sinh viên tạo bài nộp mới khi cần sửa.
-Từ `18.0.1.15.0`, GVHD có thể bấm **Xem bài nộp** ngay tại mốc báo cáo rồi **Nhận xét**, hoặc **Nhập nhận xét** trên bài đang mở trong hộp thoại. Thao tác mở form bài nộp ra màn hình chính để nhập và lưu phản hồi, tránh kế thừa chế độ chỉ xem từ đợt/mốc báo cáo. Quyền sửa cấu hình đợt/mốc vẫn thuộc BCN. Tệp đã nộp không được ghi đè; bài đã dùng để xác nhận bảo vệ tiếp tục khóa nhận xét/đánh giá theo nghiệp vụ.
-Từ `18.0.1.16.0`, bài mới nhất bị yêu cầu sửa/không đạt có nút **Sửa và nộp lại** cho chính sinh viên thực hiện. Form mới điền sẵn đề tài, mốc và số phiên bản kế tiếp; sinh viên chọn tệp đã chỉnh sửa rồi lưu. Bản mới chờ duyệt, các bản cũ và phản hồi được giữ nguyên. Khi mở bản cũ, màn hình có thông tin phân biệt và nút **Xem bản mới nhất**, tránh nhầm phản hồi của bản trước với trạng thái bài mới. Form sửa đã cũ sẽ bị chặn nếu đã có bản mới hoặc GVHD đổi kết quả trước khi lưu.
-Từ `18.0.1.14.0`, khi BCN tạo mốc báo cáo hoặc thay đổi kế hoạch/hạn nộp, hệ thống gửi thông báo theo đợt; sinh viên xem tại **Thông Báo → Thông báo của tôi**. Sinh viên vào **Đợt Đồ Án → Đợt đồ án của tôi → mở đợt → Nộp báo cáo**, hoặc **Đề Tài & Tiến Độ → Các mốc báo cáo của tôi**. Mỗi mốc hiển thị hạn nộp, trạng thái và bài nộp mới nhất. Bấm **Nộp báo cáo** để mở form đã điền đúng đề tài/mốc, tải PDF/Word và lưu. Sinh viên chỉ thấy mốc của các đợt mình có tên trong danh sách. Đợt chỉ chuyển sang bảo vệ sau khi GVHD đã xét tất cả đề tài và báo cáo của các đề tài được bảo vệ đều đạt.
+Từ `18.0.1.17.0`, báo cáo có luồng **Bản nháp → Nộp báo cáo → GVHD đánh giá → Sửa và nộp lại**:
+
+1. BCN tạo mốc ở **Cấu hình đợt báo cáo**; thông báo kế hoạch gửi cho người có trong đợt. Có thể cấu hình giờ mở, hạn có giờ và giờ ngừng nhận. Sau hạn vẫn nhận và đánh dấu trễ nếu chưa đến giờ ngừng nhận; để trống giờ ngừng nhận thì tiếp tục nhận bài trễ.
+2. SV mở **Tổng quan → Việc cần làm → Chuẩn bị báo cáo**, hoặc **Các mốc báo cáo của tôi**. Form điền sẵn đề tài/mốc. Tải tệp và **Lưu nháp**: được sửa tệp, chưa có ngày/số lần nộp, GVHD và sinh viên khác không thấy bản nháp. Mỗi đề tài/mốc có tối đa một bản nháp.
+3. Bấm **Nộp báo cáo**: kiểm tra tệp và khung giờ nhận, cấp phiên bản/ngày nộp, chuyển chờ GVHD và gửi thông báo riêng tới đúng GVHD. Tệp đã nộp không ghi đè. Không tạo bản nháp tiếp khi bài đang chờ duyệt hoặc đã đạt.
+4. Nếu còn trước hạn và GVHD chưa bắt đầu xử lý, SV có thể **Thu hồi để sửa**. Lần nộp cũ giữ nguyên tệp/ngày/phiên bản, chuyển Đã thu hồi; hệ thống mở bản nháp sao từ tệp đó và báo GVHD. Nộp lại sẽ tăng phiên bản.
+5. GVHD vào **Tổng quan → Bài chờ nhận xét**, bấm **Nhận xét**, nhập phản hồi rồi **Đạt yêu cầu / Yêu cầu sửa và nộp lại / Không đạt**. Mở Nhận xét hoặc lưu phản hồi sẽ khóa thu hồi. Kết quả/điều chỉnh phản hồi trên bài đã đánh giá gửi riêng tới SV; thông báo mang tên người thực hiện và có **Mở công việc liên quan**.
+6. Khi cần sửa, SV mở bài mới nhất → **Sửa và nộp lại** → tải tệp đã sửa → **Lưu nháp / Nộp báo cáo**. Giữ nguyên tệp và phản hồi của các bản trước; có nút **Xem bản mới nhất** khi mở lịch sử.
+
+Bản nháp và bài thu hồi không được tính là báo cáo đạt để xét bảo vệ. Bài đã dùng xác nhận bảo vệ khóa nhận xét/đánh giá. Nâng cấp giữ nguyên trạng thái, tệp, ngày nộp và phiên bản của bài cũ; chỉ bài mới bắt đầu ở bản nháp. Thông báo sự kiện báo cáo không đồng bộ ra cả đợt, tránh lộ phản hồi riêng. Đợt chỉ chuyển sang bảo vệ sau khi GVHD đã xét tất cả đề tài và báo cáo của các đề tài được bảo vệ đều đạt.
 Sau khi GVHD xác nhận bảo vệ, đề tài ở **Đủ điều kiện chờ bảo vệ**. BCN lập hội đồng và thực hiện **Chốt lịch → Bắt đầu chấm / Tạo phiếu**.
 Trước khi bắt đầu chấm, BCN chuyển đợt sang **Giai đoạn bảo vệ**. GVHD lưu điểm hướng dẫn; với điểm 0, dùng **Xác nhận điểm GVHD** để phân biệt với điểm mặc định chưa nhập.
 Mỗi thành viên mở phiếu của mình và bấm **Xác nhận điểm**. Khi đủ phiếu xác nhận của mọi thành viên và đã có điểm GVHD, đề tài đó tự chuyển **Đã bảo vệ xong**, khóa điểm và công bố điểm trung bình/tổng kết/xếp loại. Không phải chờ các đề tài khác. BCN dùng **Hoàn thành hội đồng** khi tất cả đề tài đã xong.
@@ -171,7 +178,10 @@ docker compose exec -T web bash -c "odoo shell -d TEN_DATABASE_THU < /mnt/extra-
 docker compose exec -T web bash -c "odoo shell -d TEN_DATABASE_THU < /mnt/extra-addons/quanly_datn/data/check_full_cycle.py"
 docker compose exec -T web bash -c "odoo shell -d TEN_DATABASE_THU < /mnt/extra-addons/quanly_datn/data/check_defense_completion.py"
 docker compose exec -T web bash -c "odoo shell -d TEN_DATABASE_THU < /mnt/extra-addons/quanly_datn/data/check_actor_ui.py"
+docker compose exec -T web bash -c "odoo shell -d TEN_DATABASE_THU < /mnt/extra-addons/quanly_datn/data/check_workspace_workflow.py"
 ```
+
+`check_workspace_http.py datn_workspace_TEN_THU 8069` kiểm tra thêm `web_save`, quyền tải tệp bản nháp, nộp/thu hồi/nhận xét/nộp lại, thông báo riêng, RPC Tổng quan và assets JS/XML/SCSS. Script HTTP tạo dữ liệu đã commit nên chỉ chạy trên database/filestore thử riêng có tên bắt đầu `datn_workspace_`.
 
 Script kiểm tra ORM không gọi `commit`, nên các bản ghi thử được rollback khi thoát Odoo shell; số sequence PostgreSQL đã cấp vẫn được tiêu thụ. Chỉ chạy các bài có tạo dữ liệu trên database thử nghiệm riêng. `check_erd_http.py` có lưu bản ghi thử; không chạy trên database chính. `generate_sample_data.py` là bộ mẫu cũ tối giản, không được dùng để ghi đè bộ dữ liệu hiện tại. Mật khẩu tạm chung dành cho dữ liệu kiểm thử.
 

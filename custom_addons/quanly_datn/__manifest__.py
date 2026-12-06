@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'Quản Lý Đồ Án Tốt Nghiệp',
-    'version': '18.0.1.16.0',
+    'version': '18.0.1.17.0',
     'category': 'Education',
     'summary': 'Hệ thống Quản lý Đồ án tốt nghiệp cho Khoa Công nghệ số',
     'description': """
@@ -37,7 +37,15 @@ Hệ thống Quản lý Đồ án Tốt nghiệp cho sinh viên Khoa Công ngh�
         'views/hoi_dong_views.xml',
         'views/tuong_tac_views.xml',
         'views/login_views.xml',
+        'views/workspace_views.xml',
     ],
+    'assets': {
+        'web.assets_backend': [
+            'quanly_datn/static/src/js/workspace.js',
+            'quanly_datn/static/src/xml/workspace.xml',
+            'quanly_datn/static/src/scss/workspace.scss',
+        ],
+    },
     'installable': True,
     'application': True,
     'auto_install': False,

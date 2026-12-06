@@ -9,4 +9,5 @@ from . import de_tai
 from . import bao_cao
 from . import hoi_dong
 from . import tuong_tac
+from . import workspace
 

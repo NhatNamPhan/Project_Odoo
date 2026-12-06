@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="quanly_datn.Workspace">
+        <div class="o_datn_workspace h-100 overflow-auto">
+            <div class="datn_workspace_wrap">
+                <header class="datn_workspace_header">
+                    <div><div class="datn_eyebrow">QUẢN LÝ ĐỒ ÁN TỐT NGHIỆP</div><h1>Công việc của tôi</h1>
+                        <p t-if="state.data"><t t-esc="state.data.name"/> · <t t-esc="state.data.role_label"/></p>
+                    </div>
+                    <button class="btn btn-outline-primary" t-on-click="() => this.load()" t-att-disabled="state.loading">Làm mới</button>
+                </header>
+                <div t-if="state.loading" class="datn_empty" role="status">Đang tải công việc…</div>
+                <div t-elif="state.error" class="alert alert-warning">Chưa tải được công việc. Bấm Làm mới để thử lại.</div>
+                <t t-elif="state.data">
+                    <div class="datn_stat_grid">
+                        <button t-foreach="state.data.cards" t-as="card" t-key="card.label" class="datn_stat_card" t-on-click="() => this.open(card)" t-att-disabled="state.busy">
+                            <span class="datn_stat_number" t-esc="card.count"/><span t-esc="card.label"/>
+                        </button>
+                    </div>
+                    <nav class="datn_tabs" aria-label="Không gian đồ án">
+                        <button t-att-class="state.tab === 'tasks' ? 'active' : ''" t-on-click="() => state.tab = 'tasks'">Việc cần làm</button>
+                        <button t-att-class="state.tab === 'batches' ? 'active' : ''" t-on-click="() => state.tab = 'batches'">Đợt đồ án</button>
+                        <button t-att-class="state.tab === 'notifications' ? 'active' : ''" t-on-click="() => state.tab = 'notifications'">Thông báo <span class="datn_count" t-esc="state.data.unread"/></button>
+                    </nav>
+                    <section t-if="state.tab === 'tasks'" class="datn_panel">
+                        <div class="datn_panel_heading"><h2>Công việc cần xử lý</h2><span>Hiển thị theo quyền và phân công của bạn</span></div>
+                        <div t-if="!state.data.tasks.length" class="datn_empty">Bạn chưa có công việc cần xử lý. Xem đợt đồ án hoặc thông báo để theo dõi kế hoạch.</div>
+                        <div t-else="" class="table-responsive"><table class="table datn_task_table"><thead><tr><th>Công việc</th><th>Đợt đồ án</th><th>Hạn nộp</th><th>Trạng thái</th><th/></tr></thead>
+                            <tbody><tr t-foreach="state.data.tasks" t-as="task" t-key="task.key">
+                                <td class="datn_task_name" t-esc="task.title"/><td t-esc="task.batch"/><td class="text-nowrap" t-esc="task.due"/>
+                                <td><span class="datn_status" t-esc="task.state"/></td>
+                                <td><button class="btn btn-primary btn-sm text-nowrap" t-on-click="() => this.open(task)" t-att-disabled="state.busy"><t t-esc="task.method ? task.method.label : 'Mở công việc'"/></button></td>
+                            </tr></tbody>
+                        </table></div>
+                    </section>
+                    <section t-elif="state.tab === 'batches'" class="datn_batch_grid">
+                        <div t-if="!state.data.batches.length" class="datn_empty">Bạn chưa được phân vào đợt đồ án nào.</div>
+                        <article t-foreach="state.data.batches" t-as="batch" t-key="batch.id" class="datn_batch_card">
+                            <div class="datn_eyebrow" t-esc="batch.code"/><h2 t-esc="batch.name"/><p><span class="datn_status" t-esc="batch.state"/></p>
+                            <button class="btn btn-outline-primary" t-on-click="() => this.open(batch)" t-att-disabled="state.busy">Mở đợt đồ án</button>
+                        </article>
+                    </section>
+                    <section t-else="" class="datn_panel">
+                        <div class="datn_panel_heading"><h2>Thông báo liên quan đến bạn</h2><span>12 thông báo gần nhất</span></div>
+                        <div t-if="!state.data.notifications.length" class="datn_empty">Chưa có thông báo.</div>
+                        <button t-foreach="state.data.notifications" t-as="notice" t-key="notice.id" t-att-class="notice.read ? 'datn_notice' : 'datn_notice unread'" t-on-click="() => this.open(notice)" t-att-disabled="state.busy">
+                            <span><strong t-esc="notice.title"/><small><t t-esc="notice.sender"/> · <t t-esc="notice.date"/></small></span>
+                            <span class="datn_status" t-esc="notice.read ? 'Đã đọc' : 'Chưa đọc'"/>
+                        </button>
+                    </section>
+                </t>
+            </div>
+        </div>
+    </t>
+</templates>

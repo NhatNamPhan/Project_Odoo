@@ -7,7 +7,7 @@ from odoo.exceptions import AccessError, UserError
 from odoo.tools.safe_eval import safe_eval
 
 assert env.cr.dbname != 'datn_db', 'Use a copy for feedback writes.'
-report = env['quanly.baocao'].browse(139).exists()
+report = env['quanly.baocao'].browse(140).exists()
 assert report and report.de_tai_id.ma_de_tai == 'DT-2026-0044'
 guide = report.de_tai_id.giang_vien_huong_dan_id.user_id
 student = report.de_tai_id.sinh_vien_id.user_id
@@ -42,14 +42,14 @@ for actor in (guide,admin):
     assert not safe_eval(field.get('readonly'),{'ui_reviewer':report.with_user(actor).ui_reviewer})
     for name in ('de_tai_id','dot_bao_cao_id','ten_tep','file_bao_cao'):
         node = tree.xpath('.//field[@name="'+name+'"]')[0]
-        assert safe_eval(node.get('readonly'),{'id':report.id})
+        assert safe_eval(node.get('readonly'),{'id':report.id, 'duoc_sua_nhap':False})
 
 report.with_user(guide).write({'phan_hoi_gvhd':'Nhận xét kiểm thử: bổ sung minh chứng và mô tả kết quả.'})
 assert report.with_user(student).phan_hoi_gvhd.startswith('Nhận xét kiểm thử:')
 assert (report.ten_tep,report.file_bao_cao,report.phien_ban,report.ngay_nop,report.trang_thai)==before
 denied(AccessError,lambda:report.with_user(student).action_nhan_xet())
 denied(AccessError,lambda:report.with_user(outsider).action_nhan_xet())
-denied(UserError,lambda:report.with_user(guide).write({'ten_tep':'overwrite.pdf'}))
+denied(AccessError,lambda:report.with_user(guide).write({'ten_tep':'overwrite.pdf'}))
 tree = etree.fromstring(report.with_user(student).get_view(env.ref('quanly_datn.view_baocao_form').id,'form')['arch'])
 assert not tree.xpath('.//button[@name="action_nhan_xet"]')
 locked = env.ref('quanly_datn_test.topic_defense_ktpm_05').bao_cao_ids[:1]

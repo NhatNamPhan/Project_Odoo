@@ -240,6 +240,7 @@ class Dataset:
         content = pdf_bytes('BÁO CÁO TIẾN ĐỘ ĐỒ ÁN', [('Sinh viên',topic.sinh_vien_id.ho_ten),('Mã sinh viên',topic.sinh_vien_id.ma_sv),('Đề tài',topic.ten_de_tai),('Mã đề tài',topic.ma_de_tai),('GVHD',topic.giang_vien_huong_dan_id.ho_ten),('Mốc báo cáo',f'{number}. {period.ten_dot_bao_cao}'),('Phiên bản / ngày nộp',f'{version} / {when:%d/%m/%Y}'),('Đợt đồ án',topic.dot_do_an_id.ten_dot)], [('Công việc đã thực hiện','Khảo sát yêu cầu, mô tả các tác nhân và luồng xử lý; thiết kế dữ liệu; xây dựng và kiểm tra các chức năng trong phạm vi đề tài.'),('Minh chứng và phiên bản','Bản sửa đã bổ sung các nội dung theo góp ý của GVHD.' if version>1 else 'Đây là phiên bản đầu của mốc báo cáo; sinh viên chờ GVHD phản hồi trên hệ thống.'),('Kế hoạch tiếp theo','Hoàn thiện sản phẩm, kiểm tra quyền truy cập, xử lý trường hợp dữ liệu không hợp lệ và cập nhật tài liệu sử dụng.')])
         with patch.object(ofields.Datetime,'now',return_value=when):
             report = self.model('quanly.baocao',topic.sinh_vien_id.user_id).create({'de_tai_id':topic.id,'dot_bao_cao_id':period.id,'ten_tep':f'BC_{topic.sinh_vien_id.ma_sv}_P{number}_V{version}.pdf','file_bao_cao':base64.b64encode(content)})
+            report.action_nop_bao_cao()
         if result != 'dang_cho':
             teacher_report = report.with_user(topic.giang_vien_huong_dan_id.user_id)
             teacher_report.write({'phan_hoi_gvhd': 'Cần bổ sung minh chứng kiểm thử và sửa nội dung theo góp ý.' if result=='can_sua' else 'Nội dung đáp ứng yêu cầu của mốc báo cáo; cần tiếp tục bám sát kế hoạch.'})
@@ -408,7 +409,7 @@ class Dataset:
     def validate(self):
         from PyPDF2 import PdfReader
         counts = {}
-        expected = {'chuyennganh':3,'lopsinhhoat':6,'giangvien':12,'sinhvien':66,'dotdoan':5,'dangky':60,'nganhangdetai':72,'detai':42,'dotbaocao':9,'baocao':120,'hoidong':9,'hoidonggiangvien':27,'phieuchamdiem':60,'hinhanhdetai':26,'thongbao':15,'tepthongbao':3,'tinnhan':32}
+        expected = {'chuyennganh':3,'lopsinhhoat':6,'giangvien':12,'sinhvien':66,'dotdoan':5,'dangky':60,'nganhangdetai':72,'detai':42,'dotbaocao':9,'baocao':120,'hoidong':9,'hoidonggiangvien':27,'phieuchamdiem':60,'hinhanhdetai':26,'thongbao':252,'tepthongbao':3,'tinnhan':32}
         for model,count in expected.items():
             counts[model] = self.env['quanly.'+model].search_count([])
             assert counts[model]==count,(model,counts[model],count)
@@ -456,9 +457,16 @@ class Dataset:
             assert img.size==(1200,720)
             img.verify()
         for notice in self.env['quanly.thongbao'].search([]):
-            assert notice.nguoi_gui_id==self.admin and notice.nguoi_nhan_ids
-            required = notice.dot_do_an_id.dang_ky_ids.sinh_vien_id.user_id.filtered('active')
-            assert set(required.ids)<=set(notice.nguoi_nhan_ids.nguoi_nhan_id.ids)
+            assert notice.nguoi_nhan_ids
+            if notice.loai_thong_bao=='chinh_thuc':
+                assert notice.nguoi_gui_id==self.admin
+                required = notice.dot_do_an_id.dang_ky_ids.sinh_vien_id.user_id.filtered('active')
+                assert set(required.ids)<=set(notice.nguoi_nhan_ids.nguoi_nhan_id.ids)
+            else:
+                report=notice.bao_cao_id
+                student,guide=report.de_tai_id.sinh_vien_id.user_id,report.de_tai_id.giang_vien_huong_dan_id.user_id
+                assert notice.nguoi_gui_id in (student,guide)
+                assert notice.nguoi_nhan_ids.nguoi_nhan_id==(guide if notice.nguoi_gui_id==student else student)
         for message in self.env['quanly.tinnhan'].search([]):
             assert message.nguoi_gui_id in (message.de_tai_id.sinh_vien_id.user_id,message.de_tai_id.giang_vien_huong_dan_id.user_id)
         assert self.topics['defense','KTPM',5].diem_tong_ket==9.39

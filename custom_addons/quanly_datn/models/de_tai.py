@@ -184,8 +184,8 @@ class DeTai(models.Model):
                 raise UserError(_('Cần cấu hình và duyệt đủ báo cáo trước khi bảo vệ.'))
             for period in periods:
                 latest = self.env['quanly.baocao'].sudo().search([
-                    ('de_tai_id', '=', rec.id), ('dot_bao_cao_id', '=', period.id)
-                ], order='ngay_nop desc, id desc', limit=1)
+                    ('de_tai_id', '=', rec.id), ('dot_bao_cao_id', '=', period.id), ('trang_thai', '!=', 'nhap')
+                ], order='phien_ban desc, id desc', limit=1)
                 if not latest or latest.trang_thai != 'dat':
                     raise UserError(_('Bản báo cáo mới nhất của tất cả các đợt phải đạt yêu cầu.'))
 

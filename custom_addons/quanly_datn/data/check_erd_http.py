@@ -13,7 +13,7 @@ from urllib.request import HTTPCookieProcessor, Request, build_opener
 from test_dataset_support import LOGINS
 
 database = sys.argv[1]
-assert database.startswith(('datn_erd_', 'datn_auto_codes_', 'datn_dataset_')) and database != 'datn_db'
+assert database.startswith(('datn_erd_', 'datn_auto_codes_', 'datn_dataset_', 'datn_workspace_')) and database != 'datn_db'
 base_url = 'http://127.0.0.1:' + (sys.argv[2] if len(sys.argv) > 2 else '8071')
 run_id = uuid.uuid4().hex[:8].upper()
 prefix = 'RPC_ERD_' + run_id
@@ -104,12 +104,16 @@ assert len({t['ma_de_tai'] for t in assigned}) == 2
 print('PASS HTTP: lecturer proposal and student proposal both reach correct official sources and supervisors')
 
 period = admin.call('quanly.dotbaocao', 'create', [{'dot_do_an_id': batch, 'ten_dot_bao_cao': 'HTTP period', 'han_nop': '2026-12-10'}])
+admin.call('quanly.dotdoan', 'action_bat_dau_thuc_hien', [[batch]])
 payload = b'ERD download permission test'
 report = a.call('quanly.baocao', 'create', [{
     'de_tai_id': topics[0], 'dot_bao_cao_id': period, 'ten_tep': 'erd.txt',
     'file_bao_cao': base64.b64encode(payload).decode(),
 }])
 url = a.call('quanly.baocao', 'read', [[report]], fields=['url_tep'])[0]['url_tep']
+teacher.denied_download(url)
+b.denied_download(url)
+a.call('quanly.baocao', 'action_nop_bao_cao', [[report]])
 assert a.download(url) == payload and teacher.download(url) == payload and admin.download(url) == payload
 b.denied_download(url)
 old_student.denied_download(url)

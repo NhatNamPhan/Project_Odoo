@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
+    <record id="rule_private_report_drafts" model="ir.rule">
+        <field name="name">Bản nháp: chỉ sinh viên sở hữu và BCN được đọc</field>
+        <field name="model_id" ref="model_quanly_baocao"/>
+        <field name="domain_force">[(1, '=', 1)] if user.has_group('quanly_datn.group_datn_ban_chu_nhiem') else ['|', ('trang_thai', '!=', 'nhap'), ('de_tai_id.sinh_vien_id.user_id', '=', user.id)]</field>
+    </record>
     <record id="rule_bcn_all_dotbaocao" model="ir.rule">
         <field name="name">BCN: all report periods</field>
         <field name="model_id" ref="model_quanly_dotbaocao"/>

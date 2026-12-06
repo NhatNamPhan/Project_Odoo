@@ -18,20 +18,23 @@
         <field name="arch" type="xml">
             <form string="Thông báo chính thức">
                 <header>
-                    <button name="action_dong_bo_nguoi_nhan" type="object" string="Đồng bộ người nhận" class="btn-primary" groups="quanly_datn.group_datn_ban_chu_nhiem" />
+                    <button name="action_mo_lien_quan" type="object" string="Mở công việc liên quan" class="btn-primary" invisible="not dot_bao_cao_id and not bao_cao_id" />
+                    <button name="action_dong_bo_nguoi_nhan" type="object" string="Đồng bộ người nhận" groups="quanly_datn.group_datn_ban_chu_nhiem" invisible="loai_thong_bao != 'chinh_thuc'" />
                     <button name="action_danh_dau_da_doc" type="object" string="Đánh dấu đã đọc" groups="quanly_datn.group_datn_sinh_vien,quanly_datn.group_datn_giang_vien" invisible="not ui_can_mark_read" />
                 </header>
                 <sheet>
                     <div class="oe_title">
                         <label for="tieu_de" string="Tiêu đề" />
                         <h1>
-                            <field name="tieu_de" placeholder="Nhập tiêu đề thông báo..." />
+                            <field name="tieu_de" placeholder="Nhập tiêu đề thông báo..." readonly="loai_thong_bao != 'chinh_thuc'" />
                         </h1>
                     </div>
                     <group>
                         <group>
                             <field name="dot_do_an_id" />
                             <field name="dot_bao_cao_id" readonly="1" invisible="not dot_bao_cao_id" />
+                            <field name="bao_cao_id" readonly="1" invisible="not bao_cao_id" />
+                            <field name="loai_thong_bao" readonly="1" />
                             <field name="nguoi_gui_id" readonly="1" />
                         </group>
                         <group>
@@ -39,7 +42,7 @@
                         </group>
                     </group>
                     <group string="Nội dung">
-                        <field name="noi_dung" nolabel="1" />
+                        <field name="noi_dung" nolabel="1" readonly="loai_thong_bao != 'chinh_thuc'" />
                     </group>
                     <notebook>
                         <page string="Tệp đính kèm">

@@ -30,8 +30,8 @@ access_hinhanhdetai_gv,quanly.hinhanhdetai.gv,model_quanly_hinhanhdetai,group_da
 access_dotbaocao_bcn,quanly.dotbaocao.bcn,model_quanly_dotbaocao,group_datn_ban_chu_nhiem,1,1,1,1
 access_dotbaocao_sv,quanly.dotbaocao.sv,model_quanly_dotbaocao,group_datn_sinh_vien,1,0,0,0
 access_dotbaocao_gv,quanly.dotbaocao.gv,model_quanly_dotbaocao,group_datn_giang_vien,1,0,0,0
-access_baocao_bcn,quanly.baocao.bcn,model_quanly_baocao,group_datn_ban_chu_nhiem,1,1,1,1
-access_baocao_sv,quanly.baocao.sv,model_quanly_baocao,group_datn_sinh_vien,1,0,1,0
+access_baocao_bcn,quanly.baocao.bcn,model_quanly_baocao,group_datn_ban_chu_nhiem,1,1,0,1
+access_baocao_sv,quanly.baocao.sv,model_quanly_baocao,group_datn_sinh_vien,1,1,1,1
 access_baocao_gv,quanly.baocao.gv,model_quanly_baocao,group_datn_giang_vien,1,1,0,0
 access_hoidong_bcn,quanly.hoidong.bcn,model_quanly_hoidong,group_datn_ban_chu_nhiem,1,1,1,1
 access_hoidong_sv,quanly.hoidong.sv,model_quanly_hoidong,group_datn_sinh_vien,1,0,0,0

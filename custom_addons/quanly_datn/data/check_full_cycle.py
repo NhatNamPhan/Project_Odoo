@@ -1,4 +1,6 @@
 """Run in odoo shell against a test database. All changes roll back on exit."""
+
+from odoo.addons.quanly_datn.data.test_workflow_support import submitted_report
 import base64
 from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.addons.quanly_datn.data.test_dataset_support import actor_code
@@ -43,14 +45,15 @@ denied(UserError, lambda: topic.write({'trang_thai': 'da_bao_ve'}))
 denied(AccessError, lambda: topic.with_user(student).write({'trang_thai': 'cho_xac_nhan_bao_ve'}))
 batch.action_bat_dau_thuc_hien()
 period = env['quanly.dotbaocao'].create({'dot_do_an_id': batch.id, 'ten_dot_bao_cao': 'Audit', 'thu_tu': 1, 'han_nop': '2026-12-01'})
-report = env['quanly.baocao'].with_user(student).create({'de_tai_id': topic.id, 'dot_bao_cao_id': period.id, 'ten_tep': 'audit.txt', 'file_bao_cao': base64.b64encode(b'audit')})
+report = submitted_report(env['quanly.baocao'].with_user(student).create({'de_tai_id': topic.id, 'dot_bao_cao_id': period.id, 'ten_tep': 'audit.txt', 'file_bao_cao': base64.b64encode(b'audit')}))
 denied(AccessError, lambda: report.with_user(student).action_dat())
 report.with_user(lecturer).action_can_sua()
 report.with_user(lecturer).action_dat()
-revision = env['quanly.baocao'].with_user(student).create({
+report.with_user(lecturer).action_can_sua()
+revision = submitted_report(env['quanly.baocao'].with_user(student).create({
     'de_tai_id': topic.id, 'dot_bao_cao_id': period.id,
-    'ten_tep': 'revision.txt', 'file_bao_cao': base64.b64encode(b'revision'), 'phien_ban': 99,
-})
+    'ten_tep': 'revision.txt', 'file_bao_cao': base64.b64encode(b'revision'),
+}))
 assert revision.phien_ban == 2
 denied(UserError, lambda: topic.with_user(student).action_gui_xac_nhan_bao_ve())
 revision.with_user(lecturer).action_dat()

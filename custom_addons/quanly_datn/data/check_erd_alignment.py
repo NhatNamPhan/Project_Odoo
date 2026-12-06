@@ -1,4 +1,6 @@
 """Check migration and ERD invariants on a copy. No commit; fixtures roll back."""
+
+from odoo.addons.quanly_datn.data.test_workflow_support import submitted_report
 import base64
 import io
 from PIL import Image
@@ -86,6 +88,7 @@ topic = env['quanly.detai'].with_user(manager).with_context(**row.action_giao_de
 
 })
 assert topic.ngan_hang_de_tai_id == proposal and topic.giang_vien_huong_dan_id == teacher
+batch.action_bat_dau_thuc_hien()
 denied(ValidationError, lambda: topic.write({'ngan_hang_de_tai_id': False}))
 denied(NotNullViolation, lambda: env.cr.execute('UPDATE quanly_detai SET ngan_hang_de_tai_id=NULL WHERE id=%s', [topic.id]))
 denied(ForeignKeyViolation, lambda: env.cr.execute('DELETE FROM quanly_nganhangdetai WHERE id=%s', [proposal.id]))
@@ -93,8 +96,8 @@ period = env['quanly.dotbaocao'].with_user(manager).create({
     'dot_do_an_id': batch.id, 'ten_dot_bao_cao': 'Progress', 'han_nop': '2026-12-10',
 })
 report_values = {'de_tai_id': topic.id, 'dot_bao_cao_id': period.id, 'ten_tep': 'erd.txt'}
-denied(ValidationError, lambda: env['quanly.baocao'].with_user(account).create(report_values))
-report = env['quanly.baocao'].with_user(account).create(dict(report_values, file_bao_cao=base64.b64encode(b'ERD report')))
+denied(ValidationError, lambda: submitted_report(env['quanly.baocao'].with_user(account).create(report_values)))
+report = submitted_report(env['quanly.baocao'].with_user(account).create(dict(report_values, file_bao_cao=base64.b64encode(b'ERD report'))))
 assert f'id={report.id}&' in report.url_tep and 'field=file_bao_cao' in report.url_tep
 
 denied(ValidationError, lambda: env['quanly.hinhanhdetai'].with_user(account).create({'de_tai_id': topic.id, 'ten_hinh': 'Empty'}))

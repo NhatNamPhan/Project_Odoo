@@ -3,6 +3,8 @@
 Run in odoo shell. Fixtures are rolled back when the shell exits.
 This checks view definitions and web_read, not browser pixels.
 """
+
+from odoo.addons.quanly_datn.data.test_workflow_support import submitted_report
 import base64
 from lxml import etree
 from psycopg2.errors import UniqueViolation
@@ -184,10 +186,10 @@ period = env['quanly.dotbaocao'].with_user(manager).create({
     'dot_do_an_id': batch.id, 'ten_dot_bao_cao': 'Actor audit period', 'han_nop': '2026-12-01',
 })
 batch.action_bat_dau_thuc_hien()
-report = env['quanly.baocao'].with_user(student).create({
+report = submitted_report(env['quanly.baocao'].with_user(student).create({
     'de_tai_id': topic.id, 'dot_bao_cao_id': period.id,
     'ten_tep': 'audit.txt', 'file_bao_cao': base64.b64encode(b'audit'),
-})
+}))
 report.with_user(supervisor.user_id).action_dat()
 topic.with_user(student).action_gui_xac_nhan_bao_ve()
 denied(AccessError, lambda: topic.with_user(manager).action_xac_nhan_bao_ve())

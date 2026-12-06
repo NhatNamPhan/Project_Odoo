@@ -18,7 +18,7 @@ class UiPermissions(models.AbstractModel):
         'de_tai_id.sinh_vien_id.user_id', 'de_tai_id.giang_vien_huong_dan_id.user_id',
         'de_tai_id.dot_do_an_id.trang_thai', 'giang_vien_id.user_id',
         'hoi_dong_id.trang_thai', 'da_khoa_diem', 'dot_do_an_id.trang_thai',
-        'nguoi_gui_id', 'da_doc', 'nguoi_nhan_ids.da_doc', 'nguoi_nhan_ids.nguoi_nhan_id',
+        'nguoi_gui_id', 'da_doc', 'nguoi_nhan_ids.da_doc', 'nguoi_nhan_ids.nguoi_nhan_id', 'la_ban_moi_nhat',
     ) if name.split('.')[0] in model._fields])
     def _compute_ui_permissions(self):
         manager = self.env.user.has_group('quanly_datn.group_datn_ban_chu_nhiem')
@@ -49,6 +49,8 @@ class UiPermissions(models.AbstractModel):
             elif rec._name == 'quanly.thongbao':
                 rec.ui_can_mark_read = bool(rec.sudo().nguoi_nhan_ids.filtered(lambda r: r.nguoi_nhan_id == self.env.user and not r.da_doc))
             if rec._name == 'quanly.baocao' and rec.de_tai_id.trang_thai in ('cho_bao_ve', 'da_bao_ve', 'da_luu_chieu'):
+                rec.ui_reviewer = False
+            if rec._name == 'quanly.baocao' and (rec.trang_thai in ('nhap', 'da_thu_hoi') or not rec.la_ban_moi_nhat):
                 rec.ui_reviewer = False
             topic = rec if rec._name == 'quanly.detai' else rec.de_tai_id if rec._name in ('quanly.baocao', 'quanly.phieuchamdiem', 'quanly.hinhanhdetai') else False
             batch = rec if rec._name == 'quanly.dotdoan' else rec.dot_do_an_id if rec._name in ('quanly.dangky', 'quanly.nganhangdetai', 'quanly.dotbaocao', 'quanly.hoidong') else topic.dot_do_an_id if topic else False

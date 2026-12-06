@@ -130,9 +130,7 @@ class ResUsers(models.Model):
             'quanly_datn.group_datn_sinh_vien',
         )
         if any(self.has_group(group) for group in groups):
-            student = self.has_group('quanly_datn.group_datn_sinh_vien')
-            manager = self.has_group('quanly_datn.group_datn_ban_chu_nhiem')
-            action = self.env.ref('quanly_datn.action_dangky_cua_toi' if student and not manager else 'quanly_datn.action_detai')
+            action = self.env.ref('quanly_datn.action_workspace')
             if self.action_id.id != action.id:
                 # Home Action is an existing Odoo user preference, not an
                 # authentication redirect or a bypass of access controls.

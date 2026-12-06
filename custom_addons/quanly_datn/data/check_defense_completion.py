@@ -2,6 +2,8 @@
 
 Run with odoo shell. No commit: fixtures roll back when the shell exits.
 """
+
+from odoo.addons.quanly_datn.data.test_workflow_support import submitted_report
 import base64
 from odoo.exceptions import AccessError, UserError
 from odoo.addons.quanly_datn.data.test_dataset_support import actor_code
@@ -45,18 +47,19 @@ for index, (student, registration) in enumerate(zip(students, registrations)):
         'dang_ky_id': registration.id, 'giang_vien_huong_dan_id': supervisor.id,
         'ngan_hang_de_tai_id': proposal.id,
     })
-    report = env['quanly.baocao'].with_user(student.user_id).create({
+    topics.append(topic)
+batch.action_bat_dau_thuc_hien()
+for student, topic in zip(students, topics):
+    report = submitted_report(env['quanly.baocao'].with_user(student.user_id).create({
         'de_tai_id': topic.id, 'dot_bao_cao_id': period.id,
         'ten_tep': 'progress.txt', 'file_bao_cao': base64.b64encode(b'progress'),
-    })
+    }))
     report.with_user(supervisor.user_id).action_dat()
     topic.with_user(student.user_id).action_gui_xac_nhan_bao_ve()
     topic.with_user(supervisor.user_id).action_xac_nhan_bao_ve()
     assert topic.trang_thai == 'cho_bao_ve'
     assert topic.diem_bao_cao_tb == topic.diem_do_an_tb == topic.diem_tong_ket == 0
     assert topic.xep_loai == 'chua_du_diem'
-    topics.append(topic)
-batch.action_bat_dau_thuc_hien()
 council = env['quanly.hoidong'].with_user(manager).create({
     'ten_hoi_dong': 'Defense regression',
     'dot_do_an_id': batch.id, 'chuyen_nganh_id': students[0].chuyen_nganh_id.id,

@@ -2,6 +2,8 @@
 
 Run in odoo shell. No commit: all changes roll back on exit.
 """
+
+from odoo.addons.quanly_datn.data.test_workflow_support import submitted_report
 import base64
 from odoo.exceptions import AccessError, UserError
 from odoo.addons.quanly_datn.data.test_dataset_support import actor_code
@@ -91,10 +93,10 @@ batch.action_bat_dau_thuc_hien()
 period = env['quanly.dotbaocao'].with_user(manager).create({
     'dot_do_an_id': batch.id, 'ten_dot_bao_cao': 'Progress', 'han_nop': '2026-12-01',
 })
-report = env['quanly.baocao'].with_user(account_a).create({
+report = submitted_report(env['quanly.baocao'].with_user(account_a).create({
     'de_tai_id': topic_a.id, 'dot_bao_cao_id': period.id,
     'ten_tep': 'withdraw.txt', 'file_bao_cao': base64.b64encode(b'withdrawal'),
-})
+}))
 report.with_user(supervisor.user_id).action_dat()
 image = env['quanly.hinhanhdetai'].with_user(account_a).create({
     'de_tai_id': topic_a.id, 'ten_hinh': 'Product', 'url': 'https://example.test/product.png',

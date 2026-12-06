@@ -2,6 +2,8 @@
 
 Run through odoo shell on a database copy; no commit, all fixtures roll back.
 """
+
+from odoo.addons.quanly_datn.data.test_workflow_support import submitted_report
 from datetime import timedelta
 from lxml import etree
 from odoo import fields
@@ -69,11 +71,11 @@ for student, row, topic in zip(students, rows, topics):
     action = mine.action_nop_bao_cao()
     defaults = env['quanly.baocao'].with_user(student.user_id).with_context(**action['context']).default_get(['de_tai_id', 'dot_bao_cao_id'])
     assert defaults == {'de_tai_id': topic.id, 'dot_bao_cao_id': period.id}
-    report = env['quanly.baocao'].with_user(student.user_id).create(dict(defaults, ten_tep='Report.pdf', file_bao_cao=payload))
+    report = submitted_report(env['quanly.baocao'].with_user(student.user_id).create(dict(defaults, ten_tep='Report.pdf', file_bao_cao=payload)))
     assert mine.bai_nop_moi_nhat_id == report and mine.trang_thai_bai_nop == 'dang_cho'
     report.with_user(guide.user_id).action_can_sua()
     assert mine.trang_thai_bai_nop == 'can_sua'
-    revision = env['quanly.baocao'].with_user(student.user_id).create(dict(defaults, ten_tep='Revision.pdf', file_bao_cao=payload))
+    revision = submitted_report(env['quanly.baocao'].with_user(student.user_id).create(dict(defaults, ten_tep='Revision.pdf', file_bao_cao=payload)))
     assert revision.phien_ban == 2 and mine.bai_nop_moi_nhat_id == revision
     revision.with_user(guide.user_id).action_dat()
     assert mine.trang_thai_bai_nop == 'dat'

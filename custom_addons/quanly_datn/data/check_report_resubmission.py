@@ -28,7 +28,7 @@ def denied(error, operation):
 assert own_first.bai_nop_moi_nhat_id == second and not own_first.la_ban_moi_nhat
 assert not own_first.duoc_nop_lai
 assert own_first.action_xem_ban_moi_nhat()['res_id'] == second.id
-assert own_second.la_ban_moi_nhat and own_second.trang_thai == 'dang_cho' and not own_second.duoc_nop_lai
+assert own_second.la_ban_moi_nhat and own_second.trang_thai in ('dang_cho','dat') and not own_second.duoc_nop_lai
 denied(UserError,own_first.action_nop_lai)
 denied(UserError,own_second.action_nop_lai)
 denied(AccessError,lambda:second.with_user(guide).action_nop_lai())
@@ -40,12 +40,14 @@ assert own_second.duoc_nop_lai
 original = {r.id:(r.file_bao_cao,r.ten_tep,r.phien_ban,r.ngay_nop,r.trang_thai,r.phan_hoi_gvhd) for r in (first,second)}
 action = own_second.action_nop_lai()
 assert action['target'] == 'current' and not action.get('res_id')
-assert action['context']['datn_revision_from_id'] == second.id
+assert action['context']['default_ban_truoc_id'] == second.id
 model = env['quanly.baocao'].with_user(student).with_context(**action['context'])
-defaults = model.default_get(['de_tai_id','dot_bao_cao_id','phien_ban','file_bao_cao','ten_tep'])
+defaults = model.default_get(['de_tai_id','dot_bao_cao_id','phien_ban','file_bao_cao','ten_tep','ban_truoc_id'])
 assert defaults['de_tai_id']==second.de_tai_id.id and defaults['dot_bao_cao_id']==second.dot_bao_cao_id.id
-assert defaults['phien_ban']==3 and not defaults.get('file_bao_cao')
+assert defaults['phien_ban']==0 and not defaults.get('file_bao_cao')
 third = model.create(dict(defaults,ten_tep='Ban_da_sua.pdf',file_bao_cao=second.file_bao_cao))
+assert third.trang_thai=='nhap' and not third.ngay_nop
+third.action_nop_bao_cao()
 assert third.phien_ban==3 and third.trang_thai=='dang_cho' and not third.phan_hoi_gvhd
 assert own_second.bai_nop_moi_nhat_id==third and not own_second.duoc_nop_lai
 for record in (first,second):

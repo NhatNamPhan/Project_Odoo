@@ -12,8 +12,9 @@
                 <field name="la_ban_cuoi" />
                 <field name="trang_thai_bai_nop" widget="badge" groups="quanly_datn.group_datn_sinh_vien" />
                 <field name="bai_nop_moi_nhat_id" groups="quanly_datn.group_datn_sinh_vien" />
+                <field name="ban_nhap_cua_toi_id" groups="quanly_datn.group_datn_sinh_vien" />
                 <field name="duoc_nop_bao_cao" column_invisible="1" />
-                <button name="action_nop_bao_cao" type="object" string="Nộp báo cáo" class="btn-primary"
+                <button name="action_nop_bao_cao" type="object" string="Chuẩn bị báo cáo" class="btn-primary"
                         groups="quanly_datn.group_datn_sinh_vien,!quanly_datn.group_datn_ban_chu_nhiem,!quanly_datn.group_datn_giang_vien"
                         invisible="not duoc_nop_bao_cao" />
             </list>
@@ -27,7 +28,7 @@
                 <header>
                     <button name="action_open_submissions" type="object" string="Xem bài nộp" class="btn-primary"
                             groups="quanly_datn.group_datn_giang_vien" invisible="not id" />
-                    <button name="action_nop_bao_cao" type="object" string="Nộp báo cáo" class="btn-primary"
+                    <button name="action_nop_bao_cao" type="object" string="Chuẩn bị báo cáo" class="btn-primary"
                             groups="quanly_datn.group_datn_sinh_vien,!quanly_datn.group_datn_ban_chu_nhiem,!quanly_datn.group_datn_giang_vien"
                             invisible="not duoc_nop_bao_cao" />
                 </header>
@@ -36,6 +37,7 @@
                         <field name="de_tai_cua_toi_id" readonly="1" />
                         <field name="trang_thai_bai_nop" widget="badge" readonly="1" />
                         <field name="bai_nop_moi_nhat_id" readonly="1" />
+                        <field name="ban_nhap_cua_toi_id" readonly="1" />
                     </group>
                     <group>
                         <group>
@@ -44,7 +46,10 @@
                             <field name="dot_do_an_id" readonly="not ui_manager" domain="[('trang_thai', '!=', 'ket_thuc')]" options="{'no_create': True}" />
                         </group>
                         <group>
-                            <field name="han_nop" readonly="not ui_manager" />
+                            <field name="han_nop" readonly="not ui_manager or han_nop_luc" />
+                            <field name="ngay_mo" readonly="not ui_manager" />
+                            <field name="han_nop_luc" readonly="not ui_manager" />
+                            <field name="ngay_dong" readonly="not ui_manager" />
                             <field name="la_ban_cuoi" readonly="not ui_manager" />
                         </group>
                     </group>
@@ -102,39 +107,46 @@
         <field name="arch" type="xml">
             <form string="Bài nộp báo cáo">
                 <header>
+                    <button name="action_luu_nhap" type="object" string="Lưu nháp" invisible="not duoc_sua_nhap" />
+                    <button name="action_nop_bao_cao" type="object" string="Nộp báo cáo" class="btn-primary" invisible="not duoc_sua_nhap" />
+                    <button name="action_thu_hoi" type="object" string="Thu hồi để sửa" invisible="not duoc_thu_hoi"
+                            confirm="Thu hồi bài để chỉnh sửa? Bài sẽ tạm thời không được tính là đã nộp và GVHD được thông báo." />
                     <button name="action_nop_lai" type="object" string="Sửa và nộp lại" class="btn-primary"
                             groups="quanly_datn.group_datn_sinh_vien,!quanly_datn.group_datn_ban_chu_nhiem"
                             invisible="not duoc_nop_lai" />
                     <button name="action_xem_ban_moi_nhat" type="object" string="Xem bản mới nhất"
-                            invisible="not id or la_ban_moi_nhat" />
+                            invisible="not id or la_ban_moi_nhat or trang_thai == 'nhap'" />
                     <button name="action_nhan_xet" type="object" string="Nhập nhận xét" class="btn-primary"
                             groups="quanly_datn.group_datn_giang_vien" invisible="not ui_reviewer" />
                     <button name="action_dat" type="object" string="Đạt yêu cầu" class="btn-primary" invisible="not ui_reviewer or trang_thai == 'dat'" />
                     <button name="action_can_sua" type="object" string="Yêu cầu sửa và nộp lại" invisible="not ui_reviewer or trang_thai == 'can_sua'" />
                     <button name="action_khong_dat" type="object" string="Không đạt" invisible="not ui_reviewer or trang_thai == 'khong_dat'" />
-                    <field name="trang_thai" widget="statusbar" statusbar_visible="dang_cho,dat,can_sua,khong_dat" readonly="1" />
+                    <field name="trang_thai" widget="statusbar" statusbar_visible="nhap,dang_cho,can_sua,dat" readonly="1" />
                 </header>
                 <sheet>
-                    <div class="alert alert-info" role="status" invisible="not id or la_ban_moi_nhat">
+                    <div class="alert alert-info" role="status" invisible="trang_thai != 'nhap'">
+                        Đây là <strong>bản nháp</strong>. Bạn có thể thay tệp và lưu tiếp. Bấm <strong>Nộp báo cáo</strong> khi hoàn tất để gửi bài cho GVHD.
+                    </div>
+                    <div class="alert alert-info" role="status" invisible="not id or la_ban_moi_nhat or trang_thai == 'nhap'">
                         Bạn đang xem một phiên bản cũ. Bấm <strong>Xem bản mới nhất</strong> để xem bài đang được xử lý và kết quả hiện tại.
                     </div>
                     <div class="alert alert-warning" role="status" invisible="not duoc_nop_lai">
-                        Bài này cần chỉnh sửa. Bấm <strong>Sửa và nộp lại</strong>, chọn tệp đã sửa rồi lưu. Bản nộp cũ và nhận xét của GVHD được giữ trong lịch sử.
-                    </div>
-                    <div class="alert alert-info" role="status" invisible="id or not context.get('datn_revision_from_id')">
-                        Tải lên tệp PDF/Word đã chỉnh sửa rồi lưu để gửi phiên bản mới cho GVHD duyệt.
+                        Bấm <strong>Sửa và nộp lại</strong> để mở bản nháp, tải tệp đã sửa rồi bấm <strong>Nộp báo cáo</strong>. Các lần nộp trước và nhận xét được giữ trong lịch sử.
                     </div>
                     <group>
                         <group string="Thông tin nộp bài">
                             <field name="de_tai_id" readonly="id != False" domain="[('trang_thai', '=', 'dang_thuc_hien'), ('dot_do_an_id.trang_thai', '!=', 'ket_thuc')]" options="{'no_create': True}" />
                             <field name="dot_bao_cao_id" readonly="id != False" domain="[('dot_do_an_id', '=', dot_do_an_id)]" options="{'no_create': True}" />
-                            <field name="phien_ban" readonly="1" />
-                            <field name="ngay_nop" />
-                            <field name="nop_tre" />
+                            <field name="phien_ban" readonly="1" invisible="trang_thai == 'nhap'" />
+                            <field name="ngay_nop" invisible="trang_thai == 'nhap'" />
+                            <field name="nop_tre" invisible="trang_thai == 'nhap'" />
+                            <field name="ban_truoc_id" readonly="1" invisible="not ban_truoc_id" />
+                            <field name="bat_dau_duyet_luc" readonly="1" invisible="not bat_dau_duyet_luc" />
+                            <field name="thu_hoi_luc" readonly="1" invisible="not thu_hoi_luc" />
                         </group>
                         <group string="Tệp báo cáo đính kèm">
-                            <field name="ten_tep" readonly="id != False" />
-                            <field name="file_bao_cao" filename="ten_tep" readonly="id != False" />
+                            <field name="ten_tep" readonly="not duoc_sua_nhap" />
+                            <field name="file_bao_cao" filename="ten_tep" readonly="not duoc_sua_nhap" />
                             <field name="url_tep" widget="url" readonly="1" invisible="not id" />
                         </group>
                     </group>
@@ -148,6 +160,8 @@
                 <field name="ui_owner" invisible="1" />
                 <field name="la_ban_moi_nhat" invisible="1" />
                 <field name="duoc_nop_lai" invisible="1" />
+                <field name="duoc_sua_nhap" invisible="1" />
+                <field name="duoc_thu_hoi" invisible="1" />
             </form>
         </field>
     </record>
@@ -155,6 +169,18 @@
         <field name="name">Quản lý Nộp Báo cáo</field>
         <field name="res_model">quanly.baocao</field>
         <field name="view_mode">list,form</field>
+    </record>
+    <record id="view_baocao_search" model="ir.ui.view">
+        <field name="name">quanly.baocao.search</field><field name="model">quanly.baocao</field>
+        <field name="arch" type="xml"><search>
+            <field name="ten_tep"/><field name="de_tai_id"/><field name="dot_bao_cao_id"/>
+            <filter name="nhap" string="Bản nháp" domain="[('trang_thai','=','nhap')]"/>
+            <filter name="cho_duyet" string="Chờ duyệt" domain="[('trang_thai','=','dang_cho')]"/>
+            <filter name="can_sua" string="Cần sửa" domain="[('trang_thai','in',('can_sua','khong_dat'))]"/>
+            <filter name="da_dat" string="Đã đạt" domain="[('trang_thai','=','dat')]"/>
+            <filter name="da_thu_hoi" string="Đã thu hồi" domain="[('trang_thai','=','da_thu_hoi')]"/>
+            <group string="Nhóm theo"><filter name="nhom_moc" string="Mốc báo cáo" context="{'group_by':'dot_bao_cao_id'}"/></group>
+        </search></field>
     </record>
     <menuitem id="menu_baocao" name="Nộp báo cáo tiến độ" parent="menu_sub_de_tai_root" action="action_baocao" sequence="30" />
     <menuitem id="menu_dotbaocao" name="Cấu hình đợt báo cáo" parent="menu_sub_de_tai_root" action="action_dotbaocao" sequence="40" groups="quanly_datn.group_datn_ban_chu_nhiem" />
