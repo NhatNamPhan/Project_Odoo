@@ -122,7 +122,7 @@ denied(UserError, lambda: batch.unlink())
 for user in (env.user, student, lecturer, member.user_id):
     views = env['ir.ui.view'].search([('model', '=like', 'quanly.%'), ('type', 'in', ['list', 'form', 'calendar'])])
     for view in views:
-        if view.model == 'quanly.them.sinhvien.dot' and not user.has_group('quanly_datn.group_datn_ban_chu_nhiem'):
+        if env[view.model]._transient and not user.has_group('quanly_datn.group_datn_ban_chu_nhiem'):
             denied(AccessError, lambda: env[view.model].with_user(user).get_view(view.id, view.type))
             continue
         env[view.model].with_user(user).get_view(view.id, view.type)

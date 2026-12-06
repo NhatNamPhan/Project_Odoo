@@ -32,6 +32,7 @@
         <field name="arch" type="xml">
             <form string="Hội đồng bảo vệ">
                 <header>
+                    <button name="action_chon_de_tai" type="object" string="Chọn đề tài bảo vệ" groups="quanly_datn.group_datn_ban_chu_nhiem" invisible="not id or not ui_manager or trang_thai != 'du_thao'" class="btn-primary"/>
                     <button name="action_chot_lich" type="object" string="Chốt lịch" groups="quanly_datn.group_datn_ban_chu_nhiem" invisible="not ui_manager or (trang_thai != 'du_thao')" class="btn-primary" />
                     <button name="action_bat_dau_cham" type="object" string="Bắt đầu chấm / Tạo phiếu" groups="quanly_datn.group_datn_ban_chu_nhiem" invisible="not ui_manager or (trang_thai != 'da_chot_lich')" class="btn-primary" />
                     <button name="action_hoan_thanh" type="object" string="Hoàn thành hội đồng" groups="quanly_datn.group_datn_ban_chu_nhiem" invisible="not ui_manager or (trang_thai != 'dang_cham')" confirm="Xác nhận mọi đề tài trong hội đồng đã bảo vệ xong?" />
@@ -68,7 +69,16 @@
                             </field>
                         </page>
                         <page string="Danh sách Đề tài phân vào Hội đồng này">
-                            <field name="de_tai_ids" readonly="not ui_manager or trang_thai != 'du_thao'" />
+                            <p groups="quanly_datn.group_datn_ban_chu_nhiem">Bấm Chọn đề tài bảo vệ phía trên để đưa đề tài đã có vào hội đồng.</p>
+                            <field name="de_tai_ids" readonly="1">
+                                <list create="0" edit="0" delete="0">
+                                    <field name="ma_de_tai"/>
+                                    <field name="ten_de_tai"/>
+                                    <field name="sinh_vien_id"/>
+                                    <field name="giang_vien_huong_dan_id"/>
+                                    <field name="trang_thai" widget="badge"/>
+                                </list>
+                            </field>
                         </page>
                     </notebook>
                 </sheet>

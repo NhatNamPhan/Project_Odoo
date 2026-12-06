@@ -1,6 +1,6 @@
 # TEST CASE THỦ CÔNG — QUẢN LÝ ĐỒ ÁN TỐT NGHIỆP
 
-**Module:** `quanly_datn`, Odoo 18, source đối chiếu `18.0.1.16.0`.
+**Module:** `quanly_datn`, Odoo 18, source đối chiếu `18.0.1.19.0`.
 
 **Truy cập:** [http://localhost:8069/web/login?db=datn_db](http://localhost:8069/web/login?db=datn_db).
 
@@ -102,7 +102,7 @@ Chạy theo thứ tự. Với các nhánh lỗi ở mục 4, thực hiện tại
 | E2E-07 | GV-HD | Mở 4 bài, nhập nhận xét và bấm Đạt yêu cầu. | Cả 4 bài đạt; nhận xét còn khi tải lại. | NOT RUN |
 | E2E-08 | SV-A/B | Mỗi người mở đề tài mình, bấm Gửi yêu cầu bảo vệ. | Thành Chờ GVHD xác nhận bảo vệ. | NOT RUN |
 | E2E-09 | GV-HD | Bấm Xác nhận đủ điều kiện bảo vệ từng đề tài; nhập điểm GVHD A=`8`, B=`7`, lưu. Nếu cho điểm 0, bấm Xác nhận điểm GVHD để xác nhận đó là điểm 0 thực sự. | Chờ bảo vệ, cờ đồng ý bật; điểm lưu đúng, Đã nhập điểm GVHD bật. | NOT RUN |
-| E2E-10 | BCN | Tạo hội đồng theo mục 2. Gán hội đồng cho A/B trên form đề tài, rồi Chốt lịch trên hội đồng. | Đã chốt lịch; tab thành viên/đề tài của hội đồng chỉ đọc. | NOT RUN |
+| E2E-10 | BCN | Tạo/lưu hội đồng và thêm thành viên theo mục 2. Bấm Chọn đề tài bảo vệ → chọn A và B → Thêm vào hội đồng → Chốt lịch. | Hai đề tài có sẵn được đưa vào danh sách, không tạo đề tài mới. Chỉ chọn đề tài cùng đợt/chuyên ngành, đủ điều kiện và chưa có hội đồng. Sau chốt không thêm/sửa phân công. | NOT RUN |
 | E2E-11 | BCN | Trên đợt chính bấm Bắt đầu bảo vệ, rồi trên hội đồng bấm Bắt đầu chấm / Tạo phiếu. | Đợt ở Giai đoạn bảo vệ; hội đồng Đang tiến hành chấm thi; có 4 phiếu chưa chấm: mỗi đề tài × mỗi thành viên. | NOT RUN |
 | E2E-12 | HĐ-1 | Vào Phiếu chấm điểm. A: báo cáo `8`, đồ án `9`; B: `6`, `7`. Lưu, bấm Xác nhận điểm từng phiếu. | Hai phiếu đã chấm, có ngày chấm; A/B còn Chờ bảo vệ vì thiếu HĐ-2, chưa hiện kết quả cuối cùng. | NOT RUN |
 | E2E-13 | HĐ-2 | A: báo cáo `10`, đồ án `9`; xác nhận A trước và mở A/B để đối chiếu. Sau đó B: `8`, `7`, xác nhận. | A tự thành Đã bảo vệ xong, đã khóa điểm; TB `9/9`, tổng `8,70`, Giỏi trong khi B còn chờ. Xác nhận B xong thì B tự hoàn tất, tổng `7,00`, Khá. Không cần BCN chốt hội đồng mới đổi trạng thái đề tài. | NOT RUN |
@@ -196,7 +196,7 @@ BCN: **Đề Tài & Tiến Độ → Cấu hình đợt báo cáo**. SV: **Tổn
 | TC-REP-02 | SV-A; Đang thực hiện | New bài nộp, chọn A, thử tìm đợt báo cáo đối chứng. | Chỉ gợi ý đợt báo cáo cùng đợt đồ án. | NOT RUN |
 | TC-REP-03 | SV-A; Đang thực hiện | Chuẩn bị báo cáo chưa tải tệp → Lưu nháp, rồi Nộp báo cáo. | Lưu nháp được, chưa có ngày nộp; Nộp báo cáo bị chặn thiếu tệp. URL chỉ đọc, không thay thế tệp. | NOT RUN |
 | TC-REP-04 | SV-A; bản 1 được yêu cầu sửa | Sửa và nộp lại → tải tệp → Lưu nháp → Nộp báo cáo. | Lưu nháp chưa phải bài nộp. Sau Nộp báo cáo thành phiên bản 2, chờ duyệt; giữ bản 1/phản hồi cũ. | NOT RUN |
-| TC-REP-05 | GV-HD; bài chờ duyệt | Nhập phản hồi, Yêu cầu sửa và nộp lại; tải lại. Bài test khác: bấm Không đạt. | Lưu đúng phản hồi/trạng thái; không thay nội dung tệp SV đã nộp. | NOT RUN |
+| TC-REP-05 | GV-HD; bài mới nhất chờ duyệt, có bản cũ cần sửa | Nhập nhận xét rồi bấm Đạt yêu cầu. Kiểm tra lại với Yêu cầu sửa và nộp lại và Không đạt. | Đang gõ vẫn sửa được, không hiện nhầm cảnh báo bản cũ. Sau bấm giữ đúng bài, hiển thị đúng kết quả và nhận xét đã lưu. SV thấy cùng kết quả; tệp, phiên bản và ngày nộp không đổi. | NOT RUN |
 | TC-REP-06 | SV-A | Mở bài đã nộp, thử đổi file/đợt/phiên bản/phản hồi hoặc duyệt. | Không ghi đè bài đã nộp, không có nút duyệt. Sửa qua Thu hồi nếu còn được phép, hoặc Sửa và nộp lại khi GVHD yêu cầu. | NOT RUN |
 | TC-REP-07 | HĐ-2 không là GVHD A | Tìm/mở bài A, thử duyệt. | Không đọc/duyệt được; quyền hội đồng không tự có quyền duyệt tiến độ. | NOT RUN |
 | TC-REP-08 | SV-A; hạn 1 ngày mai, hạn 2 hôm qua | Nộp vào cả hai đợt; đối chiếu Nộp trễ. | Đợt 1 False, đợt 2 True theo ngày Việt Nam. Không yêu cầu tick phải màu đỏ. | NOT RUN |
@@ -249,6 +249,7 @@ Chạy nhánh theo thứ tự: thiếu bài → bản mới chưa đạt → duy
 | TC-COU-11 | BCN; đủ phiếu E2E | Đối chiếu trạng thái/TB/tổng/xếp loại A/B trước khi hoàn thành HĐ. | A/B đã tự hoàn tất và khóa điểm: A `9/9/8,70/Giỏi`; B `7/7/7,00/Khá`. Hoàn thành HĐ không làm thay đổi kết quả. | NOT RUN |
 | TC-COU-12 | HĐ-1, GV-HD; đã hoàn thành | Thử sửa điểm/nhận xét phiếu và điểm GVHD. | Chỉ đọc hoặc bị chặn; dữ liệu chấm đã khóa không đổi. | NOT RUN |
 | TC-COU-13 | BCN; đợt có điểm khóa | Đổi trọng số thành bộ vẫn tổng 100%, ví dụ `20/30/50`, lưu. | Bị chặn do có điểm khóa; hủy thay đổi. | NOT RUN |
+| TC-COU-14 | BCN; hội đồng Dự thảo; hai đề tài đủ điều kiện chưa phân công | Bấm Chọn đề tài bảo vệ, chọn cả hai đề tài rồi Thêm vào hội đồng. Thử mở bộ chọn bằng SV/GV; thử chọn đề tài sai đợt/chuyên ngành hoặc đã có hội đồng qua API. | Chỉ đưa đề tài đã có vào hội đồng, giữ nguyên mã, báo cáo, điểm và số lượng đề tài. Không mở form tạo đề tài mới. SV/GV không có quyền; chọn sai hoặc danh sách đã cũ bị chặn toàn bộ. | NOT RUN |
 
 ### 4.8. Ảnh và lưu chiểu
 

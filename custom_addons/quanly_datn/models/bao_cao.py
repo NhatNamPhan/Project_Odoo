@@ -285,18 +285,21 @@ class BaoCao(models.Model):
                  'dot_bao_cao_id.han_nop_luc', 'dot_bao_cao_id.ngay_dong')
     def _compute_workflow_actions(self):
         latest = {}
-        records = self.filtered(lambda r: bool(r.id))
-        if records:
+        topic_ids = self.mapped('de_tai_id')._origin.ids
+        period_ids = self.mapped('dot_bao_cao_id')._origin.ids
+        if topic_ids and period_ids:
             for report in self.search([
-                ('de_tai_id', 'in', records.mapped('de_tai_id').ids),
-                ('dot_bao_cao_id', 'in', records.mapped('dot_bao_cao_id').ids), ('trang_thai', '!=', 'nhap'),
+                ('de_tai_id', 'in', topic_ids),
+                ('dot_bao_cao_id', 'in', period_ids), ('trang_thai', '!=', 'nhap'),
             ], order='phien_ban desc, id desc'):
                 latest.setdefault((report.de_tai_id.id, report.dot_bao_cao_id.id), report)
         student = self.env['quanly.dotbaocao']._is_student_actor()
         for report in self:
-            newest = latest.get((report.de_tai_id.id, report.dot_bao_cao_id.id)) if report.id else False
+            newest = latest.get((report.de_tai_id._origin.id, report.dot_bao_cao_id._origin.id))
             report.bai_nop_moi_nhat_id = newest or False
-            report.la_ban_moi_nhat = bool(newest and newest == report)
+            # onchange wraps saved rows in NewId. Compare their persisted origin,
+            # so typing feedback never turns the current report into "history".
+            report.la_ban_moi_nhat = bool(newest and newest == report._origin)
             active = bool(student and report.de_tai_id.sinh_vien_id.user_id == self.env.user
                 and report.de_tai_id.trang_thai == 'dang_thuc_hien'
                 and report.dot_do_an_id.trang_thai in ('dang_thuc_hien', 'dang_bao_ve'))
@@ -470,13 +473,19 @@ class BaoCao(models.Model):
         return result
 
     def action_dat(self):
+        self.ensure_one()
         self.write({'trang_thai': 'dat'})
+        return self._open_form()
 
     def action_can_sua(self):
+        self.ensure_one()
         self.write({'trang_thai': 'can_sua'})
+        return self._open_form()
 
     def action_khong_dat(self):
+        self.ensure_one()
         self.write({'trang_thai': 'khong_dat'})
+        return self._open_form()
 
     def unlink(self):
         self.mapped('dot_do_an_id')._check_open()

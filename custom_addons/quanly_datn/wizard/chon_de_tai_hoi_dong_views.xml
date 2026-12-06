@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+    <record id="view_chon_de_tai_hoi_dong_form" model="ir.ui.view">
+        <field name="name">quanly.chon.detai.hoidong.form</field>
+        <field name="model">quanly.chon.detai.hoidong</field>
+        <field name="arch" type="xml">
+            <form string="Chọn đề tài bảo vệ">
+                <p>Chọn một hoặc nhiều đề tài đã có. Danh sách chỉ gồm đề tài cùng đợt, cùng chuyên ngành, đã được GVHD xác nhận đủ điều kiện bảo vệ và chưa được phân hội đồng.</p>
+                <group>
+                    <field name="hoi_dong_id" options="{'no_open': True}"/>
+                    <field name="dot_do_an_id" readonly="1"/>
+                    <field name="chuyen_nganh_id" readonly="1"/>
+                    <field name="de_tai_hop_le_ids" invisible="1"/>
+                    <field name="de_tai_ids" widget="many2many_tags" options="{'no_create': True, 'no_create_edit': True, 'no_open': True}"
+                           domain="[('id', 'in', de_tai_hop_le_ids)]"/>
+                </group>
+                <div class="alert alert-info" role="status" invisible="de_tai_hop_le_ids">Chưa có đề tài phù hợp. Kiểm tra đợt/chuyên ngành và xác nhận điều kiện bảo vệ của GVHD.</div>
+                <footer>
+                    <button name="action_them" type="object" string="Thêm vào hội đồng" class="btn-primary"/>
+                    <button string="Hủy" special="cancel" class="btn-secondary"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+</odoo>

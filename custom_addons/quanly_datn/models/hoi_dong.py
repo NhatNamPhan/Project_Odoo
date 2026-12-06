@@ -38,6 +38,29 @@ class HoiDong(models.Model):
         if not self.env.user.has_group('quanly_datn.group_datn_ban_chu_nhiem'):
             raise AccessError(_('Chỉ Ban chủ nhiệm khoa được điều hành hội đồng.'))
 
+    def _eligible_topic_domain(self):
+        self.ensure_one()
+        return [
+            ('dot_do_an_id', '=', self.dot_do_an_id.id),
+            ('sinh_vien_id.chuyen_nganh_id', '=', self.chuyen_nganh_id.id),
+            ('trang_thai', '=', 'cho_bao_ve'), ('gvhd_da_duyet', '=', True),
+            ('hoi_dong_id', '=', False), ('da_khoa_diem', '=', False),
+        ]
+
+    def action_chon_de_tai(self):
+        self.ensure_one()
+        self.check_access('write')
+        self._check_manager()
+        self.dot_do_an_id._check_open()
+        if self.trang_thai != 'du_thao':
+            raise UserError(_('Chỉ chọn đề tài khi hội đồng còn dự thảo.'))
+        return {
+            'type': 'ir.actions.act_window', 'name': _('Chọn đề tài bảo vệ'),
+            'res_model': 'quanly.chon.detai.hoidong',
+            'views': [(self.env.ref('quanly_datn.view_chon_de_tai_hoi_dong_form').id, 'form')],
+            'target': 'new', 'context': {'default_hoi_dong_id': self.id},
+        }
+
     def write(self, vals):
         self.mapped('dot_do_an_id')._check_open()
         if vals.get('dot_do_an_id'):
