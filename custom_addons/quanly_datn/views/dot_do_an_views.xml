@@ -21,6 +21,9 @@
         <field name="arch" type="xml">
             <form string="Đợt làm đồ án">
                 <header>
+                    <button name="action_import_sinh_vien" type="object" string="Import sinh viên từ Excel"
+                            groups="quanly_datn.group_datn_ban_chu_nhiem"
+                            invisible="not id or not ui_manager or trang_thai not in ('chuan_bi', 'dang_dang_ky')"/>
                     <button name="action_them_sinh_vien" type="object" string="Thêm sinh viên tham gia"
                             groups="quanly_datn.group_datn_ban_chu_nhiem"
                             invisible="not id or not ui_manager or trang_thai not in ('chuan_bi', 'dang_dang_ky')" />

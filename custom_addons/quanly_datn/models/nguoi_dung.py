@@ -63,6 +63,11 @@ class SinhVien(models.Model):
         if group_sv:
             groups.append(group_sv.id)
         initial_password = self.env['ir.config_parameter'].sudo().get_param('quanly_datn.student_initial_password')
+        import_password = self.env.context.get('datn_import_initial_password')
+        if import_password:
+            if not self.env.user.has_group('quanly_datn.group_datn_ban_chu_nhiem'):
+                raise AccessError(_('Chỉ Ban Chủ nhiệm Khoa được đặt mật khẩu ban đầu khi import.'))
+            initial_password = import_password
         users = self.env['res.users'].sudo().with_context(active_test=False)
 
         for vals in vals_list:
@@ -91,6 +96,14 @@ class SinhVien(models.Model):
             rec.user_id.sudo().write({'name': rec.ho_ten, 'email': rec.email, 'phone': rec.sdt})
             rec.user_id._datn_sync_profile_login(rec.ma_sv, 'quanly.giangvien')
         return records
+
+    @api.model
+    def _create_from_roster(self, vals, initial_password):
+        self.check_access('create')
+        if not self.env.user.has_group('quanly_datn.group_datn_ban_chu_nhiem'):
+            raise AccessError(_('Chỉ Ban Chủ nhiệm Khoa được tạo sinh viên từ danh sách học phần.'))
+        return self.with_context(datn_import_initial_password=initial_password,
+            no_reset_password=True, mail_create_nosubscribe=True).create(vals)
 
     def write(self, vals):
         if not self.env.user.has_group('quanly_datn.group_datn_ban_chu_nhiem') and not set(vals).issubset({'sdt'}):

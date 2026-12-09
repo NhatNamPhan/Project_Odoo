@@ -137,6 +137,18 @@ Sinh viên nhập mã sinh viên, giảng viên nhập mã giảng viên; Admin 
 
 Đăng ký lớp học phần thực hiện trên cổng của trường. Sau khi chốt danh sách, BCN tạo đợt, bấm **Thêm sinh viên tham gia** và chọn các sinh viên đã đăng ký học phần. Chỉ sinh viên có tên trong danh sách Khoa đã thêm mới thấy đợt trong **Đợt đồ án của tôi**. Tạo hồ sơ ở **Tổ Chức & Người Dùng → Sinh viên / Giảng viên** để Odoo tạo tài khoản theo mã hồ sơ. Email dùng để liên hệ. Cơ sở dữ liệu demo có thể cấu hình mật khẩu tạm chung cho sinh viên qua tham số quản trị `quanly_datn.student_initial_password`. Khi tham số để trống, Odoo tạo mật khẩu ngẫu nhiên và quản trị viên đặt lại trước khi bàn giao. Có thể dùng hồ sơ đã có khi sinh viên tham gia đợt khác.
 
+Từ `18.0.1.20.0`, BCN có thể lấy danh sách học phần từ Excel:
+
+1. Tạo/lưu đợt ở giai đoạn **Chuẩn bị** hoặc **Đang chọn đề tài**, bấm **Import sinh viên từ Excel**.
+2. Dùng file `.xlsx`/`.xls` có bốn cột **MSSV, Họ tên, Email, Lớp sinh hoạt**. Có nút **Tải file mẫu** ngay trong cửa sổ; mẫu để trống dữ liệu, nhập từ dòng 8. SĐT là cột tùy chọn. Lớp dùng mã hoặc tên đã có ở **Tổ Chức & Người Dùng → Lớp sinh hoạt**; chuyên ngành tự theo lớp. MSSV giữ dạng Text để bảo toàn số 0 đầu. Mỗi file tối đa 500 sinh viên và 5 MB; nếu có nhiều sheet danh sách, nhập tên sheet cần dùng.
+3. Tải file, chọn mật khẩu ban đầu cho tài khoản mới (mặc định theo cấu hình, hoặc `123456` khi chưa cấu hình), rồi **Kiểm tra dữ liệu**. Xem từng dòng: tạo mới, dùng tài khoản hiện có, đã có trong đợt hoặc cần sửa. Bước này chưa tạo hồ sơ/tài khoản.
+4. Bấm **Xác nhận import** khi không còn lỗi. Hệ thống tạo hồ sơ/tài khoản mới với tên đăng nhập là MSSV, vai trò Sinh viên và thêm vào danh sách của đợt. Hồ sơ đã có được đối chiếu họ tên/email/lớp; không tự ghi đè và không đổi mật khẩu. Sinh viên đã thuộc đợt được bỏ qua, nên import lại không tạo trùng.
+5. Xem kết quả và bấm **Mở danh sách sinh viên**. Sinh viên mới đăng nhập bằng MSSV và mật khẩu vừa chọn, thấy đúng đợt được thêm; sau đó tiếp tục chọn/đề xuất đề tài như bình thường.
+
+Nếu có lỗi dữ liệu, không import một phần danh sách. Sửa đúng dòng được báo rồi tải lại. Nếu lớp chưa có, tạo lớp/chuyên ngành đúng trong danh mục trước. Nếu việc tạo tài khoản hoặc thêm danh sách gặp lỗi, toàn bộ lần import được hoàn tác. SV/GV không có quyền import. Không cho import khi đợt đã bắt đầu thực hiện. `check_excel_import.py` và `check_excel_import_http.py` kiểm tra đọc tệp, xem trước, tạo tài khoản, đăng nhập thật, phân quyền, bảo toàn tài khoản cũ và hoàn tác lỗi trên bản sao dữ liệu.
+
+Từ `18.0.1.21.0`, bộ đọc cũng nhận file `.xlsx` hợp lệ không có thẻ kích thước sheet; giới hạn dòng/cột được kiểm tra trong lúc đọc để giữ cùng giới hạn nhập liệu.
+
 Giảng viên gửi đề xuất ở **Ngân hàng đề tài**, BCN duyệt rồi bấm **Mở chọn đề tài**. Sinh viên mở **Đợt đồ án của tôi** và chọn giữa hai nhánh. Với đề tài có sẵn, mở ngân hàng và bấm **Chọn đề tài** trên đề tài đã duyệt đúng chuyên ngành. Chính giảng viên đề xuất sẽ hướng dẫn. Với đề xuất riêng, bấm **Tự đề xuất đề tài**; lựa chọn chuyển sang **Chờ duyệt đề xuất** và tự thành **Chờ giao đề tài** sau khi BCN duyệt. BCN mở **Giao đề tài**, chọn GVHD đúng chuyên ngành nếu là đề xuất của sinh viên rồi lưu; mã đề tài được cấp tự động. Nếu nhiều sinh viên chọn cùng một đề tài chung, BCN chọn một người nhận; những sinh viên còn lại sẽ thấy **Cần chọn lại**. Bấm **Bắt đầu thực hiện** sau khi giao đủ đề tài.
 Từ `18.0.1.17.0`, báo cáo có luồng **Bản nháp → Nộp báo cáo → GVHD đánh giá → Sửa và nộp lại**:
 

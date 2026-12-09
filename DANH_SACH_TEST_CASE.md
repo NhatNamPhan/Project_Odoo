@@ -1,12 +1,12 @@
 # TEST CASE THỦ CÔNG — QUẢN LÝ ĐỒ ÁN TỐT NGHIỆP
 
-**Module:** `quanly_datn`, Odoo 18, source đối chiếu `18.0.1.19.0`.
+**Module:** `quanly_datn`, Odoo 18, source đối chiếu `18.0.1.21.0`.
 
 **Truy cập:** [http://localhost:8069/web/login?db=datn_db](http://localhost:8069/web/login?db=datn_db).
 
 **Mục đích:** checklist để người dùng tự test. Các ô `NOT RUN` chưa được xác nhận PASS. Không suy ra mọi chức năng đã đúng từ các bộ kiểm thử tự động trước đó.
 
-**Tổng cộng 115 mục:** 16 bước toàn luồng (mục 3), 88 ca chức năng/giao diện (mục 4), 6 tiêu chí cần xác minh thêm (mục 5), 5 ca API nâng cao (mục 6).
+Checklist gồm luồng từ đầu đến cuối (mục 3), ca chức năng/giao diện (mục 4), tiêu chí cần xác minh thêm (mục 5) và ca API nâng cao (mục 6).
 
 ## 1. Quy ước và tài khoản
 
@@ -173,6 +173,14 @@ Chạy ca tại giai đoạn ghi trong điều kiện. Sau khi thử nhập sai,
 | TC-DOT-10 | BCN; A đã giao đề tài | Thử đổi sinh viên hoặc đợt trên đăng ký A, lưu. | Bị chặn vì đã giao đề tài; hủy thay đổi. | NOT RUN |
 | TC-DOT-11 | BCN; đợt đã bắt đầu thực hiện | Thử thêm C vào danh sách đợt. | Bị chặn vì giai đoạn chọn và giao đề tài đã kết thúc. | NOT RUN |
 | TC-DOT-12 | BCN; Giai đoạn bảo vệ, HĐ chưa hoàn thành | Bấm Kết thúc đợt, xác nhận. | Bị chặn, yêu cầu hoàn thành hội đồng; trạng thái giữ nguyên. | NOT RUN |
+| TC-DOT-13 | BCN; đợt Chuẩn bị | Bấm Import sinh viên từ Excel → Tải file mẫu trước khi tải lên file. | Tải được .xlsx ngay, không yêu cầu nhập trước các trường bắt buộc. Mẫu có tiêu đề MSSV/Họ tên/Email/Lớp sinh hoạt và không có sinh viên mẫu dễ import nhầm. | NOT RUN |
+| TC-DOT-14 | BCN; lớp 23KTPM/23KHMT đã có | File gồm hai MSSV mới và một sinh viên đã có; điền đúng bốn cột, Kiểm tra dữ liệu. | Hiện đúng dòng/số lượng tạo mới và dùng lại, chuyên ngành theo lớp. Chưa tạo hồ sơ/tài khoản hoặc thêm tham gia ở bước xem trước. | NOT RUN |
+| TC-DOT-15 | BCN/SV; file hợp lệ | Chọn mật khẩu ban đầu → Xác nhận import. Đăng nhập bằng từng MSSV mới. | Có tài khoản Sinh viên hoạt động, đăng nhập được bằng MSSV/mật khẩu đã chọn, thấy đúng đợt. Hồ sơ cũ giữ nguyên mật khẩu và thông tin. | NOT RUN |
+| TC-DOT-16 | BCN; đã import thành công | Bấm xác nhận lại; sau đó import lại cùng file. | Không tạo trùng hồ sơ/tài khoản/tham gia. Xem trước lần sau báo Đã có trong đợt và bỏ qua các dòng đó. | NOT RUN |
+| TC-DOT-17 | BCN; file lỗi | Lần lượt thử MSSV/email lặp, email sai, lớp không tồn tại, thiếu cột, họ tên khác hồ sơ đã có hoặc MSSV là login GV. | Báo lỗi rõ theo dòng hoặc tên cột; không import một phần hoặc tự liên kết tài khoản khác, không tự sửa hồ sơ hiện tại. | NOT RUN |
+| TC-DOT-18 | BCN; MSSV có số 0 đầu | Thử .xlsx và .xls với MSSV dạng Text; thử số có định dạng đệm 0 và ô công thức trong .xlsx. | Bảo toàn đúng MSSV/tên đăng nhập; công thức .xlsx phải dán thành giá trị trước khi import. Không tự làm tròn MSSV quá 15 chữ số lưu dạng số. | NOT RUN |
+| TC-DOT-19 | SV/GV; đợt đã thực hiện hoặc kết thúc | Tìm/gọi chức năng import; thử mở bằng API. | SV/GV không có nút và server từ chối. BCN cũng không import vào đợt đã bắt đầu thực hiện. | NOT RUN |
+| TC-DOT-20 | BCN; database thử | Sau xem trước, thêm một người từ phiên khác rồi xác nhận import; mô phỏng lỗi khi tạo tham gia. | Yêu cầu kiểm tra lại khi danh sách đã đổi. Nếu tạo tham gia thất bại, hồ sơ/tài khoản mới trong lần import cũng hoàn tác, không để tài khoản mồ côi. | NOT RUN |
 
 ### 4.4. Ngân hàng đề tài và giao đề tài
 

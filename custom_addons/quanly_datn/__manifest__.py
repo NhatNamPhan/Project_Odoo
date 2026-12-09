@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'Quản Lý Đồ Án Tốt Nghiệp',
-    'version': '18.0.1.19.0',
+    'version': '18.0.1.21.0',
     'category': 'Education',
     'summary': 'Hệ thống Quản lý Đồ án tốt nghiệp cho Khoa Công nghệ số',
     'description': """
@@ -23,6 +23,7 @@ Hệ thống Quản lý Đồ án Tốt nghiệp cho sinh viên Khoa Công ngh�
         'mail',
         'calendar',
     ],
+    'external_dependencies': {'python': ['openpyxl', 'xlrd']},
     'data': [
         'security/security_groups.xml',
         'security/record_rules.xml',
@@ -33,6 +34,7 @@ Hệ thống Quản lý Đồ án Tốt nghiệp cho sinh viên Khoa Công ngh�
         'views/dot_do_an_views.xml',
         'wizard/them_sinh_vien_dot_views.xml',
         'wizard/chon_de_tai_hoi_dong_views.xml',
+        'wizard/import_sinh_vien_views.xml',
         'views/de_tai_views.xml',
         'views/bao_cao_views.xml',
         'views/hoi_dong_views.xml',

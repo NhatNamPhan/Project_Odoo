@@ -82,6 +82,18 @@ class DotDoAn(models.Model):
             'context': {'default_dot_do_an_id': self.id},
         }
 
+    def action_import_sinh_vien(self):
+        self.ensure_one()
+        self.check_access('write')
+        if not self.env.user.has_group('quanly_datn.group_datn_ban_chu_nhiem'):
+            raise AccessError(_('Chỉ Ban Chủ nhiệm Khoa được import danh sách sinh viên.'))
+        if self.trang_thai not in ('chuan_bi', 'dang_dang_ky'):
+            raise UserError(_('Chỉ import sinh viên trước khi đợt bắt đầu thực hiện.'))
+        return {'type': 'ir.actions.act_window', 'name': _('Import sinh viên từ Excel'),
+            'res_model': 'quanly.import.sinhvien',
+            'views': [(self.env.ref('quanly_datn.view_import_sinh_vien_form').id, 'form')],
+            'target': 'new', 'context': {'default_dot_do_an_id': self.id}}
+
     def write(self, vals):
         if any(rec.trang_thai == 'ket_thuc' for rec in self):
             raise UserError(_('Đợt đã kết thúc, không thể chỉnh sửa dữ liệu.'))

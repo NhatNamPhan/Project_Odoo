@@ -1,4 +1,6 @@
 id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_import_sinhvien_bcn,quanly.import.sinhvien.bcn,model_quanly_import_sinhvien,group_datn_ban_chu_nhiem,1,1,1,1
+access_import_sinhvien_dong_bcn,quanly.import.sinhvien.dong.bcn,model_quanly_import_sinhvien_dong,group_datn_ban_chu_nhiem,1,1,1,1
 access_chon_detai_hoidong_bcn,quanly.chon.detai.hoidong.bcn,model_quanly_chon_detai_hoidong,group_datn_ban_chu_nhiem,1,1,1,1
 access_chuyennganh_bcn,quanly.chuyennganh.bcn,model_quanly_chuyennganh,group_datn_ban_chu_nhiem,1,1,1,1
 access_chuyennganh_sv,quanly.chuyennganh.sv,model_quanly_chuyennganh,group_datn_sinh_vien,1,0,0,0
