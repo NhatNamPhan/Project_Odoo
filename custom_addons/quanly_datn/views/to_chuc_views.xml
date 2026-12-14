@@ -7,6 +7,7 @@
             <list string="Danh sách chuyên ngành">
                 <field name="ma_chuyen_nganh" readonly="id != False" />
                 <field name="ten_chuyen_nganh" />
+                <field name="khoa" />
                 <field name="mo_ta" />
             </list>
         </field>
@@ -21,6 +22,7 @@
                         <group>
                             <field name="ma_chuyen_nganh" readonly="id != False" />
                             <field name="ten_chuyen_nganh" />
+                            <field name="khoa" />
                         </group>
                         <group>
                             <field name="mo_ta" />
@@ -113,7 +115,7 @@
                 <field name="ho_ten" />
                 <field name="email" />
                 <field name="sdt" />
-                <field name="lop_sinh_hoat_id" />
+                <field name="ngay_sinh"/><field name="lop_sinh_hoat_id" />
                 <field name="chuyen_nganh_id" />
                 <field name="trang_thai" />
             </list>
@@ -134,7 +136,7 @@
                     <group>
                         <group string="Thông tin học tập">
                             <field name="ma_sv" placeholder="Mã sinh viên do trường cấp" readonly="not ui_manager or id != False" />
-                            <field name="lop_sinh_hoat_id" options="{'no_create': True, 'no_open': False}" readonly="not ui_manager" />
+                            <field name="ngay_sinh" readonly="not ui_manager"/><field name="lop_sinh_hoat_id" options="{'no_create': True, 'no_open': False}" readonly="not ui_manager" />
                             <field name="chuyen_nganh_id" readonly="1" />
                             <field name="trang_thai" readonly="not ui_manager" />
                         </group>
@@ -198,6 +200,9 @@
                     </group>
                     <group string="Tài khoản hệ thống" groups="quanly_datn.group_datn_ban_chu_nhiem">
                         <field name="user_id" readonly="not ui_manager" required="0" />
+                        <field name="is_datn_admin" groups="base.group_system" invisible="not id"/>
+                        <button name="action_toggle_manager" string="Thay đổi quyền Admin" confirm="Cấp hoặc thu hồi quyền quản lý đợt của tài khoản này?" type="object" groups="base.group_system" invisible="not id"/>
+                        <field name="mat_khau_ban_dau"  password="True" invisible="id or user_id" required="not id and not user_id" placeholder="Tối thiểu 8 ký tự khi tạo tài khoản mới"/>
                     </group>
                 </sheet>
                 <field name="ui_manager" invisible="1" />

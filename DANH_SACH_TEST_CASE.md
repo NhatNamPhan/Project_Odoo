@@ -1,10 +1,58 @@
+# Kiểm thử quy trình 18.0.4.1.0
+
+Dùng database thử đã cài module và có danh mục chuyên ngành mặc định. Không chạy trên dữ liệu thật.
+
+```powershell
+'exec(open("/mnt/extra-addons/quanly_datn/data/check_school_flow.py").read())' | docker compose exec -T web odoo shell --no-http -d datn_v4_trial
+```
+
+| Nhóm | Kết quả cần kiểm tra |
+|---|---|
+| Vai trò ERD | Chỉ có `admin`, `giang_vien`, `sinh_vien`. Sửa liên hệ kỹ thuật không tạo người dùng ERD. Gỡ và cấp lại quyền duy trì lịch sử thông báo. Đổi vai trò Admin kiêm giảng viên giữ nguyên ID. |
+| Excel | Mã giữ số 0 đầu, ngày sinh và lớp đúng. Tài khoản nhập mới đổi mật khẩu lần đầu. |
+| Phân công | Chỉ GVHD trong đợt gửi đề xuất. Admin có thể đồng thời hướng dẫn. Không giảm hạn mức dưới số đã nhận. |
+| Đăng ký | Chọn trực tiếp, tranh cùng đề tài chỉ một người thành công. Đổi trước hạn trả lại đề tài cũ. Sau hạn không thể chọn. |
+| Phân tự động | Giữ đề xuất SV đang chờ, phân phần còn lại, vượt hạn mức phải báo thiếu. |
+| Báo cáo | Không tự tạo mốc. Nhiều tệp và bản cứng, không ghi đè bài đã nộp, đúng người duyệt, không bắt buộc mốc tùy chọn. |
+| Bảo vệ | GVHD duyệt xong không thể từ chối. Chặn lịch trùng, điểm nhập thay, điểm thiếu, chênh lệch trên 2. |
+| Điểm quyển | Chỉ Thư ký ghi, Chủ tịch xác nhận. Ví dụ GVHD 9, TB hội đồng 8, quyển 8 cho kết quả 8,3. |
+| Công bố | SV không xem điểm trước công bố. Sau công bố tải bản sửa, GVHD duyệt rồi Admin xác nhận. Kiểm tra khóa đợt và dữ liệu ERD. |
+| Giao diện | Kiểm tra màn hình nhỏ, form tạo đợt, quyền sau đăng nhập, nộp hai tệp, tải Excel và in biểu mẫu. |
+
+Mặc định bài thử dùng 3 thành viên. Để thử 5 người, đặt thêm `council_size=5;` trước `exec(...)` trong chuỗi gửi tới Odoo shell.
+
+Kịch bản tự động chạy trong giao dịch và hoàn tác cuối bài. Kiểm tra giao diện trực tiếp trên trình duyệt, kiểm tra tranh chấp bằng hai phiên đồng thời và kiểm tra lịch chạy cron thực tế là các bước riêng.
+
+## Bộ kiểm thử hiện hành
+
+Các tệp nằm trong [thư mục data](custom_addons/quanly_datn/data/). Dùng Odoo riêng trỏ đến database thử trống có tên bắt đầu bằng `datn_v4_`, cài module không kèm dữ liệu demo.
+
+1. Chạy `check_school_flow.py` và `check_excel_import.py` bằng Odoo shell theo ví dụ trên. Cả hai hoàn tác dữ liệu cuối bài. Bộ đếm mã có thể tăng.
+2. Chạy `check_login_http.py` để kiểm tra form đăng nhập. Script này chỉ đọc trang công khai.
+3. Các bài HTTP tiếp theo ghi dữ liệu thử. Chạy `check_navigation_http.py`, `check_clean_database_http.py` rồi `check_auto_codes_http.py` bằng Python với hai đối số là tên database thử và cổng HTTP. Dùng tài khoản quản trị mặc định của bản cài thử. Bài kiểm tra nhập Excel cần danh sách sinh viên và đợt ban đầu trống. Dựng lại database thử trước khi lặp lại cả bộ.
+4. Khi đã có tài khoản theo từng vai trò, chạy `check_login.py` qua Odoo shell để kiểm tra menu và màn hình sau đăng nhập.
+5. Dùng Node.js để chạy `check_roster_ui.cjs` với hai đối số là đường dẫn đến gói `jsdom` và tệp `owl.js` của Odoo. Bài kiểm tra hộp thoại không cần kết nối database.
+
+<details>
+<summary>Các test case của phiên bản cũ, giữ để đối chiếu lịch sử</summary>
+
 # TEST CASE THỦ CÔNG — QUẢN LÝ ĐỒ ÁN TỐT NGHIỆP
 
-**Module:** `quanly_datn`, Odoo 18, source đối chiếu `18.0.1.21.0`.
+**Module:** `quanly_datn`, Odoo 18, source đối chiếu `18.0.3.0.0`.
 
 **Truy cập:** [http://localhost:8069/web/login?db=datn_db](http://localhost:8069/web/login?db=datn_db).
 
+**Điều hướng sau khi dựng lại database (`18.0.2.3.0`):** Tổng quan có địa chỉ cố định [http://localhost:8069/odoo/quan-ly-do-an](http://localhost:8069/odoo/quan-ly-do-an). Các ID tác vụ số trong bookmark cũ có thể thay đổi khi tạo database mới.
+
+| Ca kiểm tra điều hướng | Thực hiện | Kết quả mong đợi | Kết quả thủ công |
+| --- | --- | --- | --- |
+| NAV-01 | Đã đăng nhập, mở `/odoo/action-160` khi ID 160 không còn tồn tại | Tự về Tổng quan, không hiện Thiếu tác vụ | NOT RUN |
+| NAV-02 | Đăng xuất, mở URL cũ trên rồi đăng nhập | Yêu cầu đăng nhập, sau đó về Tổng quan | NOT RUN |
+| NAV-03 | Mở một menu hợp lệ, tải lại URL của menu đó | Giữ đúng màn hình đang mở | NOT RUN |
+
 **Mục đích:** checklist để người dùng tự test. Các ô `NOT RUN` chưa được xác nhận PASS. Không suy ra mọi chức năng đã đúng từ các bộ kiểm thử tự động trước đó.
+
+Phạm vi cập nhật `18.0.1.23.0` là tạo đợt/import danh sách. Tên đợt mới tự sinh theo năm học và học kỳ; các tên “đợt chính/đối chứng/LAN01” bên dưới là ký hiệu kiểm thử, dùng mã đợt thực tế để phân biệt. Các ca phân công, bảo vệ và chấm điểm vẫn mô tả luồng hiện tại, chưa phải quy trình làm lại theo Quyết định 88/2021.
 
 Checklist gồm luồng từ đầu đến cuối (mục 3), ca chức năng/giao diện (mục 4), tiêu chí cần xác minh thêm (mục 5) và ca API nâng cao (mục 6).
 
@@ -17,6 +65,26 @@ Checklist gồm luồng từ đầu đến cuối (mục 3), ca chức năng/gia
 - Điền kết quả: `PASS`, `FAIL`, `BLOCKED`, `NOT RUN`; ghi mã lỗi nếu FAIL. Không thực hiện được vì thiếu dữ liệu thì ghi BLOCKED.
 - Với ca phân quyền, trường/nút/bản ghi bị ẩn hoặc chỉ đọc là kết quả hợp lệ. Không cần vượt giao diện; các ca gọi API trái quyền được để riêng ở mục 6.
 - Dùng các hồ sơ trình duyệt khác nhau, hoặc đăng xuất rồi đăng nhập lại khi đổi vai trò. Hai tab thường cùng hồ sơ dùng chung phiên; nhiều cửa sổ ẩn danh cùng trình duyệt cũng có thể dùng chung phiên.
+
+## Kiểm thử quy trình trường từ dữ liệu trống
+
+Dùng tài khoản thật của từng vai trò trong môi trường thử. Không cần lớp sinh hoạt. Không dùng các mã tài khoản của bộ mẫu cũ.
+
+| Bước | Người thực hiện và thao tác | Kết quả cần kiểm tra |
+| --- | --- | --- |
+| 1 | Khoa tạo 4 giảng viên A, B, C, D và đặt mật khẩu ban đầu. Chọn B làm Trưởng bộ môn. Import Excel 5 cột cho SV1, SV2. | Hai sinh viên đăng nhập bằng MSSV và chỉ thấy đợt được thêm. |
+| 2 | B vào Đợt Đồ Án → Phân công và hồ sơ. Phân A hướng dẫn cả hai sinh viên. | Không mở chọn trước khi phân đủ. Giới hạn của A phải từ 2 trở lên. |
+| 3 | A đề xuất một đề tài. Khoa duyệt và mở chọn. SV1 chọn đề tài của A, SV2 tự đề xuất. | SV2 chờ Khoa duyệt. SV1 không thấy đề xuất cá nhân của SV2. |
+| 4 | Từng SV nộp PL02. A nộp PL03 và gửi Bộ môn. B duyệt. Khoa giao đề tài. | Không giao khi thiếu hồ sơ hoặc chưa được B duyệt. GVHD của cả hai vẫn là A. |
+| 5 | Khoa bắt đầu thực hiện và tạo mốc tuần 7, 14, 15. SV nộp báo cáo. A duyệt. | Mốc tuần 15 là bản cuối. Thử yêu cầu sửa sau khi SV gửi yêu cầu bảo vệ. SV nộp lại được và phiên bản tăng. |
+| 6 | B phân D phản biện. SV gửi yêu cầu, A cho 9 và chuyển phản biện. D mở Tổng quan → Chờ phản biện. | Chưa đủ điều kiện vào hội đồng. Thử bổ sung ở PL08, kiểm tra thông báo gửi đúng SV, nộp và duyệt lại. D xác nhận 7 điểm, đồng ý bảo vệ. |
+| 7 | Khoa tạo hội đồng có B làm Chủ tịch, C làm Thư ký và D phản biện. Chọn 2 đề tài, chốt lịch. Bắt đầu bảo vệ trên đợt và tạo phiếu từ hội đồng. | Có 6 phiếu PL09. D chấm PL09 riêng với PL08. |
+| 8 | Thử xác nhận phiếu trống. Sau đó chấm 0, 8, 8. B mở lại để thống nhất và cả ba chấm 8. | Chặn phiếu trống và chặn hoàn thành khi chênh hơn 2 điểm. Kết quả sau thống nhất bằng (9 + 7 + 8 + 8 + 8) / 5 = 8,0. |
+| 9 | Mở tài khoản SV trước và sau khi Khoa bấm Hoàn thành và công bố điểm. | Trước công bố không xem được điểm. Sau công bố chỉ xem được kết quả cá nhân. |
+| 10 | SV tải tệp báo cáo sau chỉnh sửa. Khoa xác nhận lưu chiểu và kết thúc đợt. | Thiếu tệp phải bị chặn. Không sửa được đề tài đã lưu chiểu. |
+
+<details>
+<summary>Ca kiểm thử lưu từ các phiên bản cũ, chỉ dùng tham khảo lịch sử. Các vai trò, dữ liệu, công thức và nút thao tác bên dưới đã thay đổi.</summary>
 
 Tài khoản dưới đây thuộc bộ dữ liệu kiểm thử thay mới ngày **01/12/2026**. Tất cả 66 sinh viên và 12 giảng viên mới có mật khẩu ban đầu `123456`; sau khi đổi mật khẩu, dùng mật khẩu đã đổi. Admin được giữ nguyên.
 
@@ -161,7 +229,7 @@ Chạy ca tại giai đoạn ghi trong điều kiện. Sau khi thử nhập sai,
 
 | Mã | Điều kiện / vai trò | Các bước | Kết quả mong đợi | Kết quả thực tế |
 | --- | --- | --- | --- | --- |
-| TC-DOT-01 | BCN; đợt mới | New, kiểm tra ô mã rồi điền tên/niên khóa/học kỳ và lưu. | Ô mã chỉ đọc, trước lưu hiện Tự động khi lưu; sau lưu được cấp DOT-YYYY-NNNN và ở Chuẩn bị mở đợt. | NOT RUN |
+| TC-DOT-01 | BCN; đợt mới | New, nhập Năm học và chọn Học kỳ rồi lưu. | Tên đợt tự sinh; mã chỉ đọc và được cấp DOT-YYYY-NNNN khi lưu; đợt ở Chuẩn bị mở đợt. Ngày bắt đầu/mã học phần chờ import Excel. | NOT RUN |
 | TC-DOT-02 | BCN; chưa có điểm khóa | Thử `30/20/40`, rồi `-10/60/50`, mỗi lần lưu/hủy lỗi; thử `0/50/50`. | Hai bộ đầu bị chặn, bộ cuối hợp lệ. Khôi phục `30/20/50` trước test điểm. | NOT RUN |
 | TC-DOT-03 | BCN | Nhập kết thúc bảo vệ trước bắt đầu và lưu. | Bị chặn; cùng ngày được phép theo ràng buộc hiện tại. | NOT RUN |
 | TC-DOT-04 | BCN; Chuẩn bị | Bấm Mở chọn đề tài khi danh sách trống. Thêm A/B rồi bấm lại. | Danh sách trống bị chặn; có sinh viên thì đợt chuyển Đang chọn đề tài. | NOT RUN |
@@ -173,14 +241,18 @@ Chạy ca tại giai đoạn ghi trong điều kiện. Sau khi thử nhập sai,
 | TC-DOT-10 | BCN; A đã giao đề tài | Thử đổi sinh viên hoặc đợt trên đăng ký A, lưu. | Bị chặn vì đã giao đề tài; hủy thay đổi. | NOT RUN |
 | TC-DOT-11 | BCN; đợt đã bắt đầu thực hiện | Thử thêm C vào danh sách đợt. | Bị chặn vì giai đoạn chọn và giao đề tài đã kết thúc. | NOT RUN |
 | TC-DOT-12 | BCN; Giai đoạn bảo vệ, HĐ chưa hoàn thành | Bấm Kết thúc đợt, xác nhận. | Bị chặn, yêu cầu hoàn thành hội đồng; trạng thái giữ nguyên. | NOT RUN |
-| TC-DOT-13 | BCN; đợt Chuẩn bị | Bấm Import sinh viên từ Excel → Tải file mẫu trước khi tải lên file. | Tải được .xlsx ngay, không yêu cầu nhập trước các trường bắt buộc. Mẫu có tiêu đề MSSV/Họ tên/Email/Lớp sinh hoạt và không có sinh viên mẫu dễ import nhầm. | NOT RUN |
-| TC-DOT-14 | BCN; lớp 23KTPM/23KHMT đã có | File gồm hai MSSV mới và một sinh viên đã có; điền đúng bốn cột, Kiểm tra dữ liệu. | Hiện đúng dòng/số lượng tạo mới và dùng lại, chuyên ngành theo lớp. Chưa tạo hồ sơ/tài khoản hoặc thêm tham gia ở bước xem trước. | NOT RUN |
+| TC-DOT-13 | BCN; đợt Chuẩn bị | Bấm Import sinh viên từ Excel → Tải file mẫu trước khi tải lên file. | Tải được .xlsx ngay. Mẫu có Mã sinh viên/Họ tên/Email/Ngày bắt đầu/Mã học phần; không có sinh viên mẫu dễ import nhầm. | NOT RUN |
+| TC-DOT-14 | BCN; đợt mới chưa có thông tin học phần | File gồm hai MSSV mới và một sinh viên đã có; điền đúng năm cột, Kiểm tra dữ liệu. | Hiện số tạo mới/dùng lại và ngày bắt đầu/mã học phần dự kiến. Chưa thay đổi thông tin đợt hoặc tạo tài khoản. | NOT RUN |
 | TC-DOT-15 | BCN/SV; file hợp lệ | Chọn mật khẩu ban đầu → Xác nhận import. Đăng nhập bằng từng MSSV mới. | Có tài khoản Sinh viên hoạt động, đăng nhập được bằng MSSV/mật khẩu đã chọn, thấy đúng đợt. Hồ sơ cũ giữ nguyên mật khẩu và thông tin. | NOT RUN |
 | TC-DOT-16 | BCN; đã import thành công | Bấm xác nhận lại; sau đó import lại cùng file. | Không tạo trùng hồ sơ/tài khoản/tham gia. Xem trước lần sau báo Đã có trong đợt và bỏ qua các dòng đó. | NOT RUN |
 | TC-DOT-17 | BCN; file lỗi | Lần lượt thử MSSV/email lặp, email sai, lớp không tồn tại, thiếu cột, họ tên khác hồ sơ đã có hoặc MSSV là login GV. | Báo lỗi rõ theo dòng hoặc tên cột; không import một phần hoặc tự liên kết tài khoản khác, không tự sửa hồ sơ hiện tại. | NOT RUN |
 | TC-DOT-18 | BCN; MSSV có số 0 đầu | Thử .xlsx và .xls với MSSV dạng Text; thử số có định dạng đệm 0 và ô công thức trong .xlsx. | Bảo toàn đúng MSSV/tên đăng nhập; công thức .xlsx phải dán thành giá trị trước khi import. Không tự làm tròn MSSV quá 15 chữ số lưu dạng số. | NOT RUN |
 | TC-DOT-19 | SV/GV; đợt đã thực hiện hoặc kết thúc | Tìm/gọi chức năng import; thử mở bằng API. | SV/GV không có nút và server từ chối. BCN cũng không import vào đợt đã bắt đầu thực hiện. | NOT RUN |
 | TC-DOT-20 | BCN; database thử | Sau xem trước, thêm một người từ phiên khác rồi xác nhận import; mô phỏng lỗi khi tạo tham gia. | Yêu cầu kiểm tra lại khi danh sách đã đổi. Nếu tạo tham gia thất bại, hồ sơ/tài khoản mới trong lần import cũng hoàn tác, không để tài khoản mồ côi. | NOT RUN |
+| TC-DOT-21 | BCN; New đợt | Nhập Năm học 2026-2027, chọn Học kỳ 1, sau đó đổi Học kỳ 2. Thử năm học 2026-2028. | Tên tự thành ĐATN HK1 2026 - 2027 rồi ĐATN HK2 2026 - 2027. Năm học không liên tiếp bị chặn; tên chỉ đọc. | NOT RUN |
+| TC-DOT-22 | BCN/SV; file đúng năm cột, không có lớp | Xác nhận import, đăng nhập MSSV mới và mở Đợt đồ án của tôi. | Tạo tài khoản và tham gia đúng đợt khi lớp/chuyên ngành để trống; không sinh danh mục giả. Ngày bắt đầu/mã học phần lấy từ Excel và chỉ đọc. | NOT RUN |
+| TC-DOT-23 | BCN; file khác ngày/mã học phần | Thử file có hai ngày bắt đầu, hai mã học phần, ngày sai, hoặc thông tin khác lần import đầu. | Báo lỗi theo dòng; không ghi đè thông tin đợt và không tạo tài khoản một phần. | NOT RUN |
+| TC-DOT-24 | BCN; file đúng năm cột | Để trống ô Email, rồi thử email không theo MSSV@sv.ute.udn.vn. | Ô trống được tự điền đúng quy tắc; email khác quy tắc bị chặn. | NOT RUN |
 
 ### 4.4. Ngân hàng đề tài và giao đề tài
 
@@ -340,4 +412,7 @@ Các ca API dưới đây dành cho người biết Odoo/API và môi trường 
 
 Khi kết thúc, ghi tổng PASS/FAIL/BLOCKED/NOT RUN; khôi phục số điện thoại đã đổi, hủy chỉnh sửa chưa lưu. Giữ dữ liệu TEST để tái hiện lỗi hoặc dọn theo kế hoạch trên môi trường test. Không chạy lại script sinh dữ liệu mẫu để reset: script có thể ghi đè bản ghi mẫu đang dùng.
 
-Script hồi quy dành cho người phát triển: [check_workflow.py](custom_addons/quanly_datn/data/check_workflow.py), [check_full_cycle.py](custom_addons/quanly_datn/data/check_full_cycle.py). Kết quả script không thay thế kiểm thử thủ công hoặc các tiêu chí ở mục 5.
+
+</details>
+
+</details>

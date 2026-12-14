@@ -1,158 +1,160 @@
-<?xml version='1.0' encoding='utf-8'?>
 <odoo>
-    <record id="view_detai_tree" model="ir.ui.view">
-        <field name="name">quanly.detai.list</field>
-        <field name="model">quanly.detai</field>
-        <field name="arch" type="xml">
-            <list string="Danh sách đề tài">
-                <field name="ma_de_tai" readonly="1" />
-                <field name="ten_de_tai" />
-                <field name="sinh_vien_id" />
-                <field name="giang_vien_huong_dan_id" />
-                <field name="dot_do_an_id" optional="hide" />
-                <field name="hoi_dong_id" optional="hide" />
-                <field name="diem_tong_ket" string="Điểm tổng kết" invisible="trang_thai not in ('da_bao_ve', 'da_luu_chieu')" />
-                <field name="xep_loai" widget="badge" invisible="trang_thai not in ('da_bao_ve', 'da_luu_chieu')" />
-                <field name="trang_thai" string="Trạng thái" widget="badge" />
-            </list>
-        </field>
-    </record>
-    <record id="view_detai_form" model="ir.ui.view">
-        <field name="name">quanly.detai.form</field>
-        <field name="model">quanly.detai</field>
-        <field name="arch" type="xml">
-            <form string="Đề tài tốt nghiệp">
-                <header>
-                    <button name="action_xac_nhan_diem_gvhd" type="object" string="Xác nhận điểm GVHD" invisible="not ui_reviewer or diem_gvhd_da_nhap or da_khoa_diem" confirm="Xác nhận điểm GVHD hiện tại, kể cả điểm 0?" />
-                    <button name="action_cho_lam_lai" type="object" string="Cho phép bổ sung báo cáo" invisible="not ui_reviewer or trang_thai != 'khong_duoc_bao_ve'" />
-                    <button name="action_luu_chieu" type="object" string="Xác nhận lưu chiểu" invisible="not ui_manager or trang_thai != 'da_bao_ve'" />
-                    <button name="action_gui_xac_nhan_bao_ve" type="object" string="Gửi yêu cầu bảo vệ" class="btn-primary" groups="quanly_datn.group_datn_sinh_vien" invisible="not ui_owner or trang_thai != 'dang_thuc_hien'" />
-                    <button name="action_xac_nhan_bao_ve" type="object" string="Xác nhận đủ điều kiện bảo vệ" class="btn-primary" groups="quanly_datn.group_datn_giang_vien" invisible="not ui_supervisor or trang_thai != 'cho_xac_nhan_bao_ve'" />
-                    <button name="action_tu_choi_bao_ve" type="object" string="Không đủ điều kiện" confirm="Bạn có chắc muốn từ chối điều kiện bảo vệ?" groups="quanly_datn.group_datn_giang_vien" invisible="not ui_supervisor or trang_thai != 'cho_xac_nhan_bao_ve'" />
-                    <field name="trang_thai" widget="statusbar" statusbar_visible="dang_thuc_hien,cho_xac_nhan_bao_ve,cho_bao_ve,khong_duoc_bao_ve,da_bao_ve,da_luu_chieu" readonly="1" />
-                </header>
-                <sheet>
-                    <div class="oe_title">
-                        <label for="ma_de_tai" string="Mã đề tài" />
-                        <h1>
-                            <field name="ma_de_tai" readonly="1" />
-                        </h1>
-                        <label for="ten_de_tai" string="Tên đề tài" />
-                        <h2>
-                            <field name="ten_de_tai" placeholder="Tên đề tài đồ án tốt nghiệp..." readonly="not ui_manager" />
-                        </h2>
-                    </div>
-                    <group>
-                        <group string="Phân công">
-                            <field name="dang_ky_id" readonly="context.get('datn_giao_tu_lua_chon') or not ui_manager or trang_thai != 'dang_thuc_hien' or bao_cao_ids or hoi_dong_id" domain="[('trang_thai', '=', 'da_duyet'), ('de_tai_ids', '=', False), ('dot_do_an_id.trang_thai', '=', 'dang_dang_ky')]" options="{'no_create': True}" />
-                            <field name="ngan_hang_de_tai_id" readonly="context.get('datn_giao_tu_lua_chon') or not ui_manager or da_khoa_diem" domain="[('dot_do_an_id', '=', dot_do_an_id), ('chuyen_nganh_id', '=', chuyen_nganh_id), ('trang_thai', '=', 'da_duyet')]" options="{'no_create': True}" />
-                            <field name="sinh_vien_id" />
-                            <field name="giang_vien_huong_dan_id" readonly="loai_de_tai_nguon == 'gv_de_xuat' or not ui_manager or trang_thai != 'dang_thuc_hien' or bao_cao_ids or hoi_dong_id"
-                                   domain="[('chuyen_nganh_id', '=', chuyen_nganh_id)] if loai_de_tai_nguon == 'sv_de_xuat' else []"
-                                   options="{'no_create': True}" />
-                            <field name="dot_do_an_id" />
-                        </group>
-                        <group string="Hội đồng &amp; Kết quả">
-                            <field name="hoi_dong_id" readonly="not ui_manager or da_khoa_diem" domain="[('dot_do_an_id', '=', dot_do_an_id), ('chuyen_nganh_id', '=', chuyen_nganh_id), ('trang_thai', '=', 'du_thao')]" options="{'no_create': True}" />
-                            <field name="gvhd_da_duyet" readonly="1" />
-                            <field name="diem_gvhd" readonly="not ui_reviewer or da_khoa_diem" />
-                            <field name="diem_gvhd_da_nhap" readonly="1" />
-                            <field name="nhan_xet_tong_ket" readonly="not ui_reviewer" />
-                            <field name="diem_bao_cao_tb" invisible="trang_thai not in ('da_bao_ve', 'da_luu_chieu')" />
-                            <field name="diem_do_an_tb" invisible="trang_thai not in ('da_bao_ve', 'da_luu_chieu')" />
-                            <field name="diem_tong_ket" invisible="trang_thai not in ('da_bao_ve', 'da_luu_chieu')" />
-                            <div class="text-muted" colspan="2" invisible="trang_thai != 'cho_bao_ve'">GVHD đã đồng ý cho bảo vệ. Kết quả hội đồng và xếp loại chỉ hiển thị sau khi đủ điểm được xác nhận; khi đó đề tài tự chuyển sang Đã bảo vệ xong.</div>
-                            <field name="xep_loai" invisible="trang_thai not in ('da_bao_ve', 'da_luu_chieu')" />
-                            <field name="da_khoa_diem" readonly="1" />
-                        </group>
-                    </group>
-                    <group string="Đường dẫn liên kết">
-                        <group>
-                            <field name="link_github" widget="url" readonly="not (ui_manager or ui_owner)" />
-                        </group>
-                        <group>
-                            <field name="link_demo" widget="url" readonly="not (ui_manager or ui_owner)" />
-                        </group>
-                    </group>
-                    <notebook>
-                        <page string="Nội dung mô tả đề tài">
-                            <field name="mo_ta" placeholder="Mô tả chi tiết nội dung, kiến trúc, công nghệ..." readonly="not (ui_manager or ui_owner)" />
-                        </page>
-                        <page string="Tiến độ Báo cáo định kỳ">
-                            <field name="bao_cao_ids" readonly="1" />
-                        </page>
-                        <page string="Hình ảnh Demo / Showcase sản phẩm (Lưu chiểu)">
-                            <field name="hinh_anh_ids" readonly="1">
-                                <list>
-                                    <field name="ten_hinh" />
-                                    <field name="hinh_anh" widget="image" options="{'size': [64, 64]}" />
-                                    <field name="mo_ta" />
-                                </list>
-                                <form>
-                                    <group>
-                                        <field name="ten_hinh" />
-                                        <field name="hinh_anh" widget="image" />
-                                        <field name="url" />
-                                        <field name="mo_ta" />
-                                    </group>
-                                </form>
-                            </field>
-                        </page>
-                        <page string="Phiếu chấm điểm Hội đồng">
-                            <field name="phieu_cham_diem_ids" readonly="1" />
-                        </page>
-                    </notebook>
-                </sheet>
-                <field name="ui_manager" invisible="1" />
-                <field name="ui_reviewer" invisible="1" />
-                <field name="ui_owner" invisible="1" />
-                <field name="ui_supervisor" invisible="1" />
-                <field name="chuyen_nganh_id" invisible="1" />
-                <field name="loai_de_tai_nguon" invisible="1" />
-            </form>
-        </field>
-    </record>
-    <record id="action_detai" model="ir.actions.act_window">
-        <field name="name">Đề tài tốt nghiệp</field>
-        <field name="res_model">quanly.detai</field>
-        <field name="view_mode">list,form</field>
-    </record>
-    <record id="view_hinhanhdetai_tree" model="ir.ui.view">
-        <field name="name">quanly.hinhanhdetai.list</field>
-        <field name="model">quanly.hinhanhdetai</field>
-        <field name="arch" type="xml">
-            <list string="Hình ảnh sản phẩm">
-                <field name="de_tai_id" />
-                <field name="ten_hinh" />
-                <field name="hinh_anh" widget="image" options="{'size': [50, 50]}" />
-                <field name="mo_ta" />
-            </list>
-        </field>
-    </record>
-    <record id="view_hinhanhdetai_form" model="ir.ui.view">
-        <field name="name">quanly.hinhanhdetai.form</field>
-        <field name="model">quanly.hinhanhdetai</field>
-        <field name="arch" type="xml">
-            <form string="Ảnh sản phẩm">
-                <sheet>
-                    <group>
-                        <field name="de_tai_id" readonly="id != False" domain="[('trang_thai', '!=', 'da_luu_chieu'), ('dot_do_an_id.trang_thai', '!=', 'ket_thuc')]" options="{'no_create': True}" />
-                        <field name="ten_hinh" readonly="not (ui_manager or ui_owner)" />
-                        <field name="hinh_anh" widget="image" readonly="not (ui_manager or ui_owner)" />
-                        <field name="url" widget="url" readonly="not (ui_manager or ui_owner)" />
-                        <field name="mo_ta" readonly="not (ui_manager or ui_owner)" />
-                    </group>
-                </sheet>
-                <field name="ui_manager" invisible="1" />
-                <field name="ui_owner" invisible="1" />
-            </form>
-        </field>
-    </record>
-    <record id="action_hinhanhdetai" model="ir.actions.act_window">
-        <field name="name">Thư viện ảnh sản phẩm đề tài</field>
-        <field name="res_model">quanly.hinhanhdetai</field>
-        <field name="view_mode">list,form</field>
-    </record>
-    <menuitem id="menu_detai" name="Đề tài tốt nghiệp" parent="menu_sub_de_tai_root" action="action_detai" sequence="10" />
-    <menuitem id="menu_hinhanhdetai" name="Thư viện ảnh Showcase" parent="menu_sub_de_tai_root" action="action_hinhanhdetai" sequence="20" />
+  <record id="view_detai_tree" model="ir.ui.view">
+    <field name="name">quanly.detai.list</field>
+    <field name="model">quanly.detai</field>
+    <field name="arch" type="xml">
+      <list create="0" delete="0">
+        <field name="ma_de_tai" optional="hide"/>
+        <field name="ten_de_tai"/>
+        <field name="sinh_vien_id"/>
+        <field name="dot_do_an_id" optional="hide"/>
+        <field name="giang_vien_huong_dan_id" string="GVHD"/>
+        <field name="hoi_dong_id" optional="show"/>
+        <field name="defense_slot" optional="hide"/>
+        <field name="trang_thai" widget="badge" decoration-info="trang_thai=='cho_bao_ve'" decoration-success="trang_thai in ('da_bao_ve','da_luu_chieu')" decoration-warning="trang_thai=='cho_xac_nhan_bao_ve'"/>
+        <field name="diem_gvhd" groups="quanly_datn.group_datn_ban_chu_nhiem" optional="hide"/>
+        <field name="diem_hoi_dong_tb" groups="quanly_datn.group_datn_ban_chu_nhiem" optional="hide"/>
+        <field name="diem_quyen" groups="quanly_datn.group_datn_ban_chu_nhiem" optional="hide"/>
+        <field name="diem_tong_ket" groups="quanly_datn.group_datn_ban_chu_nhiem" optional="hide"/>
+        <field name="ket_qua_cong_bo" optional="show" groups="quanly_datn.group_datn_sinh_vien"/>
+      </list>
+    </field>
+  </record>
+  <record id="view_detai_form" model="ir.ui.view">
+    <field name="name">quanly.detai.form</field>
+    <field name="model">quanly.detai</field>
+    <field name="arch" type="xml">
+      <form create="0" delete="0">
+        <header>
+          <button name="action_gui_xac_nhan_bao_ve" type="object" string="Gửi yêu cầu bảo vệ" class="btn-primary" invisible="not ui_owner or trang_thai!='dang_thuc_hien'"/>
+          <button name="action_xac_nhan_bao_ve" type="object" string="Đồng ý bảo vệ" class="btn-primary" confirm="Xác nhận điểm GVHD và cho phép bảo vệ? Sau bước này không thể từ chối bảo vệ." invisible="not ui_supervisor or trang_thai!='cho_xac_nhan_bao_ve'"/>
+          <button name="action_tu_choi_bao_ve" type="object" string="Từ chối bảo vệ" confirm="Xác nhận không cho sinh viên bảo vệ?" invisible="not ui_supervisor or trang_thai!='cho_xac_nhan_bao_ve'"/>
+          <button name="action_cho_lam_lai" type="object" string="Cho phép bổ sung" invisible="not (ui_supervisor or ui_manager) or trang_thai!='khong_duoc_bao_ve'"/>
+          <button name="action_absent" string="Ghi vắng" type="object" invisible="not ui_manager or council_state!='dang_cham' or trang_thai!='cho_bao_ve'" confirm="Xác nhận sinh viên vắng buổi bảo vệ?"/>
+          <button name="action_mo_lai_cham_diem" string="Mở lại phiếu" type="object" confirm="Mở lại các phiếu để thống nhất điểm?" invisible="not canh_bao_chenh_lech_diem or not (ui_manager or ui_council_chair) or da_khoa_diem"/>
+          <button name="action_review_archive" type="object" string="Duyệt bản lưu chiểu" class="btn-primary" invisible="not ui_supervisor or archive_ok or not bao_cao_luu_chieu"/>
+          <button name="action_luu_chieu" type="object" string="Xác nhận lưu chiểu" class="btn-primary" invisible="not ui_manager or not archive_ok or trang_thai!='da_bao_ve'"/>
+          <field name="trang_thai" widget="statusbar" readonly="1" statusbar_visible="dang_thuc_hien,cho_xac_nhan_bao_ve,cho_bao_ve,da_bao_ve,da_luu_chieu"/>
+        </header>
+        <sheet>
+          <field name="ui_manager" invisible="1"/>
+          <field name="ui_owner" invisible="1"/>
+          <field name="ui_supervisor" invisible="1"/>
+          <field name="ui_council_chair" invisible="1"/>
+          <field name="ui_secretary" invisible="1"/>
+          <field name="can_archive" invisible="1"/>
+          <field name="council_state" invisible="1"/>
+          <field name="da_khoa_diem" invisible="1"/>
+          <div class="oe_title">
+            <field name="ma_de_tai" readonly="1"/>
+            <h1>
+              <field name="ten_de_tai" readonly="1"/>
+            </h1>
+          </div>
+          <div class="alert alert-warning" role="alert" invisible="not canh_bao_chenh_lech_diem or da_khoa_diem" groups="quanly_datn.group_datn_giang_vien">Điểm hội đồng chênh hơn 2 điểm. Chủ tịch hoặc Admin mở lại phiếu để thống nhất.</div>
+          <field name="canh_bao_chenh_lech_diem" invisible="1"/>
+          <div class="alert alert-success" role="status" invisible="not ket_qua_cong_bo">
+            <field name="ket_qua_cong_bo"/>
+          </div>
+          <group>
+            <group>
+              <field name="sinh_vien_id" readonly="1"/>
+              <field name="giang_vien_huong_dan_id" readonly="1"/>
+            </group>
+            <group>
+              <field name="dot_do_an_id" readonly="1"/>
+              <field name="hoi_dong_id" readonly="not ui_manager or trang_thai!='cho_bao_ve' or (hoi_dong_id and council_state!='du_thao')" options="{'no_create': True}" domain="[('dot_do_an_id','=',dot_do_an_id),('trang_thai','=','du_thao')]"/>
+              <field name="defense_slot" invisible="not hoi_dong_id" readonly="not ui_manager or council_state!='du_thao'"/>
+            </group>
+          </group>
+          <notebook>
+            <page string="Sản phẩm và báo cáo">
+              <group>
+                <field name="mo_ta" readonly="1"/>
+                <field name="link_github" readonly="not ui_owner"/>
+                <field name="link_demo" readonly="not ui_owner"/>
+              </group>
+              <field name="bao_cao_ids" readonly="1"/>
+            </page>
+            <page string="Xét bảo vệ" groups="quanly_datn.group_datn_giang_vien" invisible="not (ui_manager or ui_supervisor)">
+              <group>
+                <field name="nhan_xet_tong_ket" readonly="not ui_supervisor or trang_thai!='cho_xac_nhan_bao_ve'"/>
+                <field name="diem_gvhd" readonly="not ui_supervisor or trang_thai!='cho_xac_nhan_bao_ve'"/>
+                <button type="object" name="action_xac_nhan_diem_gvhd" string="Xác nhận điểm 0" invisible="not ui_supervisor or diem_gvhd or trang_thai!='cho_xac_nhan_bao_ve'"/>
+                <field name="gvhd_da_duyet" readonly="1"/>
+              </group>
+            </page>
+            <page string="Biên bản và điểm quyển" groups="quanly_datn.group_datn_giang_vien" invisible="not hoi_dong_id or not (ui_secretary or ui_manager or ui_council_chair)">
+              <group>
+                <field name="bien_ban" readonly="not ui_secretary or council_state!='dang_cham' or quyen_da_duyet"/>
+                <field name="diem_quyen" readonly="not ui_secretary or council_state!='dang_cham' or quyen_da_duyet"/>
+                <field name="quyen_da_nhap" readonly="1"/>
+                <field name="quyen_da_duyet" readonly="1"/>
+              </group>
+              <button name="action_record_book" type="object" class="btn-primary" string="Ghi nhận điểm quyển" invisible="not ui_secretary or council_state!='dang_cham' or quyen_da_duyet"/>
+              <button name="action_confirm_book" type="object" class="btn-primary" string="Xác nhận điểm quyển" confirm="Khóa điểm quyển đã thống nhất?" invisible="not ui_council_chair or not quyen_da_nhap or quyen_da_duyet"/>
+              <group string="Kết quả" invisible="not da_khoa_diem">
+                <field name="diem_hoi_dong_tb"/>
+                <field name="diem_tong_ket"/>
+                <field name="xep_loai"/>
+              </group>
+              <field name="phieu_cham_diem_ids" readonly="1"/>
+            </page>
+            <page string="Lưu chiểu" invisible="not can_archive">
+              <group>
+                <field name="bien_ban" readonly="1"/>
+                <field name="ten_luu_chieu" invisible="1"/>
+                <field name="bao_cao_luu_chieu" filename="ten_luu_chieu" readonly="not ui_owner or archive_ok"/>
+                <field name="archive_feedback" readonly="not ui_supervisor"/>
+                <field name="archive_ok" readonly="1"/>
+              </group>
+            </page>
+          </notebook>
+        </sheet>
+      </form>
+    </field>
+  </record>
+  <record id="action_detai" model="ir.actions.act_window">
+    <field name="name">Đề tài tốt nghiệp</field>
+    <field name="res_model">quanly.detai</field>
+    <field name="view_mode">list,form</field>
+  </record>
+  <record id="view_hinhanhdetai_tree" model="ir.ui.view">
+    <field name="name">quanly.hinhanhdetai.list</field>
+    <field name="model">quanly.hinhanhdetai</field>
+    <field name="arch" type="xml">
+      <list string="Hình ảnh sản phẩm">
+        <field name="de_tai_id"/>
+        <field name="ten_hinh"/>
+        <field name="hinh_anh" widget="image" options="{'size': [50, 50]}"/>
+        <field name="mo_ta"/>
+      </list>
+    </field>
+  </record>
+  <record id="view_hinhanhdetai_form" model="ir.ui.view">
+    <field name="name">quanly.hinhanhdetai.form</field>
+    <field name="model">quanly.hinhanhdetai</field>
+    <field name="arch" type="xml">
+      <form string="Ảnh sản phẩm">
+        <sheet>
+          <group>
+            <field name="de_tai_id" readonly="id != False" domain="[('trang_thai', '!=', 'da_luu_chieu'), ('dot_do_an_id.trang_thai', '!=', 'ket_thuc')]" options="{'no_create': True}"/>
+            <field name="ten_hinh" readonly="not (ui_manager or ui_owner)"/>
+            <field name="hinh_anh" widget="image" readonly="not (ui_manager or ui_owner)"/>
+            <field name="url" widget="url" readonly="not (ui_manager or ui_owner)"/>
+            <field name="mo_ta" readonly="not (ui_manager or ui_owner)"/>
+          </group>
+        </sheet>
+        <field name="ui_manager" invisible="1"/>
+        <field name="ui_owner" invisible="1"/>
+      </form>
+    </field>
+  </record>
+  <record id="action_hinhanhdetai" model="ir.actions.act_window">
+    <field name="name">Thư viện ảnh sản phẩm đề tài</field>
+    <field name="res_model">quanly.hinhanhdetai</field>
+    <field name="view_mode">list,form</field>
+  </record>
+  <menuitem id="menu_detai" name="Đề tài tốt nghiệp" parent="menu_sub_de_tai_root" action="action_detai" sequence="10"/>
+  <menuitem id="menu_hinhanhdetai" name="Thư viện ảnh Showcase" parent="menu_sub_de_tai_root" action="action_hinhanhdetai" sequence="20"/>
 </odoo>

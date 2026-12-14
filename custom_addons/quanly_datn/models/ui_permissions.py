@@ -9,6 +9,7 @@ class UiPermissions(models.AbstractModel):
     ui_reviewer = fields.Boolean(compute='_compute_ui_permissions')
     ui_owner = fields.Boolean(compute='_compute_ui_permissions')
     ui_supervisor = fields.Boolean(compute='_compute_ui_permissions')
+    ui_council_chair = fields.Boolean(compute='_compute_ui_permissions')
     ui_can_mark_read = fields.Boolean(compute='_compute_ui_permissions')
 
     @api.depends_context('uid')
@@ -17,7 +18,9 @@ class UiPermissions(models.AbstractModel):
         'giang_vien_huong_dan_id.user_id', 'de_tai_id', 'de_tai_id.trang_thai',
         'de_tai_id.sinh_vien_id.user_id', 'de_tai_id.giang_vien_huong_dan_id.user_id',
         'de_tai_id.dot_do_an_id.trang_thai', 'giang_vien_id.user_id',
-        'hoi_dong_id.trang_thai', 'da_khoa_diem', 'dot_do_an_id.trang_thai',
+        'hoi_dong_id.trang_thai', 'hoi_dong_id.thanh_vien_ids.vai_tro',
+        'hoi_dong_id.thanh_vien_ids.giang_vien_id.user_id',
+        'da_khoa_diem', 'dot_do_an_id.trang_thai',
         'nguoi_gui_id', 'da_doc', 'nguoi_nhan_ids.da_doc', 'nguoi_nhan_ids.nguoi_nhan_id', 'la_ban_moi_nhat',
     ) if name.split('.')[0] in model._fields])
     def _compute_ui_permissions(self):
@@ -27,16 +30,20 @@ class UiPermissions(models.AbstractModel):
             rec.ui_owner = False
             rec.ui_reviewer = manager
             rec.ui_supervisor = False
+            rec.ui_council_chair = False
             rec.ui_can_mark_read = False
             if rec._name == 'quanly.detai':
                 rec.ui_owner = rec.sinh_vien_id.user_id == self.env.user
                 rec.ui_supervisor = rec.giang_vien_huong_dan_id.user_id == self.env.user
                 rec.ui_reviewer = manager or rec.giang_vien_huong_dan_id.user_id == self.env.user
+                rec.ui_council_chair = bool(rec.hoi_dong_id.thanh_vien_ids.filtered(
+                    lambda m: m.vai_tro == 'chu_tich' and m.giang_vien_id.user_id == self.env.user
+                ))
             elif rec._name == 'quanly.baocao':
                 rec.ui_owner = rec.de_tai_id.sinh_vien_id.user_id == self.env.user
-                rec.ui_reviewer = manager or rec.de_tai_id.giang_vien_huong_dan_id.user_id == self.env.user
+                rec.ui_reviewer = manager if rec.dot_bao_cao_id.nguoi_duyet == 'admin' else rec.de_tai_id.giang_vien_huong_dan_id.user_id == self.env.user
             elif rec._name == 'quanly.phieuchamdiem':
-                rec.ui_reviewer = manager or rec.giang_vien_id.user_id == self.env.user
+                rec.ui_reviewer = rec.giang_vien_id.user_id == self.env.user
                 rec.ui_reviewer = rec.ui_reviewer and rec.hoi_dong_id.trang_thai == 'dang_cham' and not rec.da_khoa_diem and rec.trang_thai == 'chua_cham'
             elif rec._name in ('quanly.sinhvien', 'quanly.giangvien'):
                 rec.ui_owner = rec.user_id == self.env.user
@@ -59,3 +66,4 @@ class UiPermissions(models.AbstractModel):
                 rec.ui_reviewer = False
                 rec.ui_owner = False
                 rec.ui_supervisor = False
+                rec.ui_council_chair = False

@@ -19,3 +19,48 @@
     @media (max-width: 1000px) { .datn_stat_grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .datn_batch_grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
     @media (max-width: 600px) { .datn_workspace_wrap { padding: 16px; } .datn_workspace_header h1 { font-size: 23px; } .datn_batch_grid { grid-template-columns: 1fr; } .datn_tabs button { padding: 12px 8px; } .datn_panel_heading { align-items: flex-start; flex-direction: column; } }
 }
+
+.o_datn_workspace {
+    color: #193451;
+    background: #f2f6fa;
+    .datn_workspace_wrap { max-width: 1280px; }
+    .datn_eyebrow { color: #146c72; }
+    .datn_workspace_header { margin-bottom: 18px; }
+    .datn_shortcuts {
+        display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 24px;
+        button { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; border-radius: 8px;
+            padding: 10px 14px; border: 1px solid #d7e1ea; background: white; color: #224266;
+            &:first-child { background: #106c70; color: white; border-color: #106c70; }
+            &:hover { box-shadow: 0 2px 8px #124a5b26; border-color: #106c70; }
+        }
+    }
+    .datn_stat_card {
+        position: relative; color: #425a72; box-shadow: 0 2px 4px #1b334309;
+        .datn_stat_number { color: #183453; }
+        .datn_card_icon { position: absolute; top: 18px; right: 18px; display: grid; place-items: center;
+            width: 36px; height: 36px; border-radius: 10px; background: #e3f1ff; color: #265c9d; font-size: 17px; }
+        &:nth-child(2) .datn_card_icon { background: #e4f6f1; color: #177765; }
+        &:nth-child(3) .datn_card_icon { background: #fff3dc; color: #9d5e07; }
+        &:nth-child(4) .datn_card_icon { background: #f1ebfc; color: #6e4899; }
+        &:hover { border-color: #14787a; }
+    }
+    .datn_tabs button.active { border-color: #106c70; color: #106c70; }
+    .datn_count,.datn_status { color: #135f61; background: #e1f3f0; }
+    .datn_empty i { color: #15847a; }
+    .datn_due { small { display:block; font-weight:600; } &.late { color:#ae3535; } &.soon { color:#965700; } }
+    button:focus-visible { outline: 3px solid #178383; outline-offset: 2px; }
+    @media (max-width: 680px) {
+        .datn_workspace_header { gap: 6px; button { white-space: nowrap; } p { font-size: 12px; } }
+        .datn_shortcuts { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); button { padding:10px 8px; } }
+        .datn_stat_card { padding: 14px; .datn_card_icon { right: 10px; top: 12px; width: 28px; height: 28px; } }
+        .datn_tabs { overflow-x:auto; white-space:nowrap; }
+        .datn_task_table {
+            thead { display:none; }
+            tr { display:grid; grid-template-columns:1fr auto; padding: 12px; border-top:1px solid #e3e6ee; align-items:center; }
+            td { padding: 5px; border:0; }
+            td:first-child, td:nth-child(2), td:last-child { grid-column:1/-1; }
+            td:nth-child(2) { color:#5e7287; }
+            button { width:100%; padding:8px; }
+        }
+    }
+}

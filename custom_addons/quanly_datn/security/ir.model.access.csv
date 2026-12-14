@@ -1,7 +1,4 @@
 id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
-access_import_sinhvien_bcn,quanly.import.sinhvien.bcn,model_quanly_import_sinhvien,group_datn_ban_chu_nhiem,1,1,1,1
-access_import_sinhvien_dong_bcn,quanly.import.sinhvien.dong.bcn,model_quanly_import_sinhvien_dong,group_datn_ban_chu_nhiem,1,1,1,1
-access_chon_detai_hoidong_bcn,quanly.chon.detai.hoidong.bcn,model_quanly_chon_detai_hoidong,group_datn_ban_chu_nhiem,1,1,1,1
 access_chuyennganh_bcn,quanly.chuyennganh.bcn,model_quanly_chuyennganh,group_datn_ban_chu_nhiem,1,1,1,1
 access_chuyennganh_sv,quanly.chuyennganh.sv,model_quanly_chuyennganh,group_datn_sinh_vien,1,0,0,0
 access_chuyennganh_gv,quanly.chuyennganh.gv,model_quanly_chuyennganh,group_datn_giang_vien,1,0,0,0
@@ -15,12 +12,11 @@ access_giangvien_bcn,quanly.giangvien.bcn,model_quanly_giangvien,group_datn_ban_
 access_giangvien_sv,quanly.giangvien.sv,model_quanly_giangvien,group_datn_sinh_vien,1,0,0,0
 access_giangvien_gv,quanly.giangvien.gv,model_quanly_giangvien,group_datn_giang_vien,1,1,0,0
 access_dotdoan_bcn,quanly.dotdoan.bcn,model_quanly_dotdoan,group_datn_ban_chu_nhiem,1,1,1,1
-access_them_sinhvien_dot_bcn,quanly.them.sinhvien.dot.bcn,model_quanly_them_sinhvien_dot,group_datn_ban_chu_nhiem,1,1,1,1
 access_dotdoan_sv,quanly.dotdoan.sv,model_quanly_dotdoan,group_datn_sinh_vien,1,0,0,0
 access_dotdoan_gv,quanly.dotdoan.gv,model_quanly_dotdoan,group_datn_giang_vien,1,0,0,0
 access_dangky_bcn,quanly.dangky.bcn,model_quanly_dangky,group_datn_ban_chu_nhiem,1,1,1,1
-access_dangky_sv,quanly.dangky.sv,model_quanly_dangky,group_datn_sinh_vien,1,0,0,0
-access_dangky_gv,quanly.dangky.gv,model_quanly_dangky,group_datn_giang_vien,1,0,0,0
+access_dangky_sv,quanly.dangky.sv,model_quanly_dangky,group_datn_sinh_vien,1,1,0,0
+access_dangky_gv,quanly.dangky.gv,model_quanly_dangky,group_datn_giang_vien,1,1,0,0
 access_nganhangdetai_bcn,quanly.nganhangdetai.bcn,model_quanly_nganhangdetai,group_datn_ban_chu_nhiem,1,1,1,1
 access_nganhangdetai_sv,quanly.nganhangdetai.sv,model_quanly_nganhangdetai,group_datn_sinh_vien,1,1,1,0
 access_nganhangdetai_gv,quanly.nganhangdetai.gv,model_quanly_nganhangdetai,group_datn_giang_vien,1,1,1,0
@@ -44,7 +40,7 @@ access_hoidonggiangvien_sv,quanly.hoidonggiangvien.sv,model_quanly_hoidonggiangv
 access_hoidonggiangvien_gv,quanly.hoidonggiangvien.gv,model_quanly_hoidonggiangvien,group_datn_giang_vien,1,0,0,0
 access_phieuchamdiem_bcn,quanly.phieuchamdiem.bcn,model_quanly_phieuchamdiem,group_datn_ban_chu_nhiem,1,1,1,1
 access_phieuchamdiem_sv,quanly.phieuchamdiem.sv,model_quanly_phieuchamdiem,group_datn_sinh_vien,1,0,0,0
-access_phieuchamdiem_gv,quanly.phieuchamdiem.gv,model_quanly_phieuchamdiem,group_datn_giang_vien,1,1,1,0
+access_phieuchamdiem_gv,quanly.phieuchamdiem.gv,model_quanly_phieuchamdiem,group_datn_giang_vien,1,1,0,0
 access_thongbao_bcn,quanly.thongbao.bcn,model_quanly_thongbao,group_datn_ban_chu_nhiem,1,1,1,1
 access_thongbao_sv,quanly.thongbao.sv,model_quanly_thongbao,group_datn_sinh_vien,1,0,0,0
 access_thongbao_gv,quanly.thongbao.gv,model_quanly_thongbao,group_datn_giang_vien,1,0,0,0
@@ -57,4 +53,6 @@ access_nguoinhanthongbao_gv,quanly.nguoinhanthongbao.gv,model_quanly_nguoinhanth
 access_tinnhan_bcn,quanly.tinnhan.bcn,model_quanly_tinnhan,group_datn_ban_chu_nhiem,1,1,1,1
 access_tinnhan_sv,quanly.tinnhan.sv,model_quanly_tinnhan,group_datn_sinh_vien,1,1,1,0
 access_tinnhan_gv,quanly.tinnhan.gv,model_quanly_tinnhan,group_datn_giang_vien,1,1,1,0
-
+access_slot_manager,Phân công GVHD,model_quanly_giangviendotdoan,group_datn_ban_chu_nhiem,1,1,1,1
+access_slot_gv,GVHD theo đợt,model_quanly_giangviendotdoan,group_datn_giang_vien,1,0,0,0
+access_slot_sv,GVHD có thể chọn,model_quanly_giangviendotdoan,group_datn_sinh_vien,1,0,0,0

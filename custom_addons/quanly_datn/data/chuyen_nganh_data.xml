@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="1">
+        <record id="chuyennganh_cntt" model="quanly.chuyennganh">
+            <field name="ma_chuyen_nganh">CNTT</field>
+            <field name="ten_chuyen_nganh">Công nghệ thông tin</field>
+            <field name="khoa">Khoa Công nghệ số</field>
+            <field name="mo_ta">Chuyên ngành Công nghệ thông tin trực thuộc Khoa Công nghệ số. Hệ thống vẫn hỗ trợ mở rộng thêm chuyên ngành mới khi Khoa đào tạo thêm chuyên ngành.</field>
+        </record>
+    </data>
+</odoo>

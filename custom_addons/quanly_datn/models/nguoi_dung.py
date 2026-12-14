@@ -6,6 +6,7 @@ import secrets
 class SinhVien(models.Model):
     _inherit = ['quanly.ui.permissions', 'quanly.fixed.codes']
     _name = 'quanly.sinhvien'
+    _table = 'sinhvien'
     _description = 'Thông tin sinh viên'
     _rec_name = 'ho_ten'
     _datn_fixed_code_fields = ('ma_sv',)
@@ -15,7 +16,9 @@ class SinhVien(models.Model):
     ho_ten = fields.Char(string='Họ và tên', required=True)
     email = fields.Char(string='Email', required=True)
     sdt = fields.Char(string='Số điện thoại')
-    lop_sinh_hoat_id = fields.Many2one('quanly.lopsinhhoat', string='Lớp sinh hoạt', required=True)
+    ngay_sinh = fields.Date(string='Ngày sinh')
+    lop_sinh_hoat_id = fields.Many2one('quanly.lopsinhhoat', string='Lớp sinh hoạt',
+        help='Thông tin tùy chọn, có thể bổ sung sau khi tiếp nhận danh sách học phần.')
     chuyen_nganh_id = fields.Many2one(
         'quanly.chuyennganh', 
         string='Chuyên ngành', 
@@ -75,7 +78,7 @@ class SinhVien(models.Model):
             vals['ma_sv'] = login
             email = vals.get('email')
             if not email:
-                email = f"sv_{login.lower()}@sv.ute.udn.vn"
+                email = f"{login.lower()}@sv.ute.udn.vn"
                 vals['email'] = email
 
             if not vals.get('user_id') and not self.env.context.get('default_user_id'):
@@ -88,6 +91,7 @@ class SinhVien(models.Model):
                     'email': email,
                     'phone': vals.get('sdt'),
                     'password': initial_password or secrets.token_urlsafe(24),
+                    'datn_initial_password': bool(import_password),
                     'groups_id': [(6, 0, groups)],
                 })
                 vals['user_id'] = user.id
@@ -135,7 +139,7 @@ class SinhVien(models.Model):
         with self.env.cr.savepoint():
             if self:
                 self.env.cr.execute(
-                    'UPDATE quanly_sinhvien SET write_date = write_date WHERE id IN %s',
+                    'UPDATE sinhvien SET write_date = write_date WHERE id IN %s',
                     [tuple(sorted(self.ids))],
                 )
             registrations = self.env['quanly.dangky'].search([('sinh_vien_id', 'in', self.ids)])
@@ -164,6 +168,7 @@ class SinhVien(models.Model):
 class GiangVien(models.Model):
     _inherit = ['quanly.ui.permissions', 'quanly.fixed.codes']
     _name = 'quanly.giangvien'
+    _table = 'giangvien'
     _description = 'Thông tin giảng viên'
     _rec_name = 'ho_ten'
     _datn_fixed_code_fields = ('ma_gv',)
@@ -173,7 +178,12 @@ class GiangVien(models.Model):
     ho_ten = fields.Char(string='Họ và tên', required=True)
     email = fields.Char(string='Email', required=True)
     sdt = fields.Char(string='Số điện thoại')
-    chuyen_nganh_id = fields.Many2one('quanly.chuyennganh', string='Chuyên ngành / Bộ môn', required=True)
+    chuyen_nganh_id = fields.Many2one(
+        'quanly.chuyennganh',
+        string='Chuyên ngành / Bộ môn',
+        required=True,
+        default=lambda self: self.env['quanly.chuyennganh']._default_chuyen_nganh_id(),
+    )
     hoc_ham_hoc_vi = fields.Selection([
         ('cu_nhan', 'Cử nhân / Kỹ sư'),
         ('thac_si', 'Thạc sĩ'),
@@ -181,6 +191,27 @@ class GiangVien(models.Model):
         ('pho_giao_su', 'Phó Giáo sư'),
         ('giao_su', 'Giáo sư')
     ], string='Học hàm / Học vị', default='thac_si')
+    mat_khau_ban_dau = fields.Char(
+        string='Mật khẩu ban đầu', store=False, copy=False,
+        groups='quanly_datn.group_datn_ban_chu_nhiem',
+    )
+    is_datn_admin = fields.Boolean('Kiêm Admin', compute='_compute_admin', groups='base.group_system')
+
+    @api.depends('user_id.groups_id')
+    def _compute_admin(self):
+        admins = self.env.ref('quanly_datn.group_datn_ban_chu_nhiem')
+        for profile in self:
+            profile.is_datn_admin = admins in profile.user_id.groups_id
+
+    def action_toggle_manager(self):
+        self.ensure_one()
+        self.check_access('write')
+        if not self.env.user.has_group('base.group_system') or self.user_id == self.env.user or self.user_id.has_group('base.group_system'):
+            raise AccessError(_('Chỉ quản trị hệ thống được thay đổi quyền cho giảng viên khác.'))
+        group = self.env.ref('quanly_datn.group_datn_ban_chu_nhiem')
+        command = fields.Command.unlink(group.id) if self.is_datn_admin else fields.Command.link(group.id)
+        self.user_id.write({'groups_id':[command, fields.Command.link(self.env.ref('quanly_datn.group_datn_giang_vien').id)]})
+
     han_muc_huong_dan = fields.Integer(string='Hạn mức hướng dẫn tối đa', default=5)
 
     _sql_constraints = [
@@ -219,6 +250,11 @@ class GiangVien(models.Model):
         users = self.env['res.users'].sudo().with_context(active_test=False)
 
         for vals in vals_list:
+            password = vals.pop('mat_khau_ban_dau', False)
+            if password and (not isinstance(password, str) or len(password.strip()) < 8):
+                raise ValidationError(_('Mật khẩu ban đầu của giảng viên cần ít nhất 8 ký tự.'))
+            if password and (vals.get('user_id') or self.env.context.get('default_user_id')):
+                raise ValidationError(_('Không đổi mật khẩu khi liên kết tài khoản đã có.'))
             login = users._datn_login_from_code(vals.get('ma_gv') or self.env.context.get('default_ma_gv'))
             vals['ma_gv'] = login
             email = vals.get('email')
@@ -234,7 +270,7 @@ class GiangVien(models.Model):
                     'name': vals.get('ho_ten') or login,
                     'login': login,
                     'email': email,
-                    'password': secrets.token_urlsafe(24),
+                    'password': password or secrets.token_urlsafe(24),
                     'phone': vals.get('sdt'),
                     'groups_id': [(6, 0, groups)],
                 })
@@ -250,6 +286,8 @@ class GiangVien(models.Model):
             raise AccessError(_('Giảng viên chỉ được sửa số điện thoại trong hồ sơ.'))
         if 'user_id' in vals and not vals['user_id']:
             raise ValidationError(_('Hồ sơ giảng viên phải có tài khoản liên kết.'))
+        if 'mat_khau_ban_dau' in vals:
+            raise AccessError(_('Chỉ đặt mật khẩu ban đầu khi tạo tài khoản mới.'))
         if 'ma_gv' in vals:
             vals = dict(vals, ma_gv=self.env['res.users']._datn_login_from_code(vals['ma_gv']))
         res = super().write(vals)

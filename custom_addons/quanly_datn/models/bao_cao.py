@@ -8,18 +8,57 @@ from datetime import datetime, time
 class DotBaoCao(models.Model):
     _inherit = 'quanly.ui.permissions'
     _name = 'quanly.dotbaocao'
+    _table = 'dotbaocao'
     _description = 'Đợt nộp báo cáo tiến độ'
     _rec_name = 'ten_dot_bao_cao'
     _order = 'thu_tu asc, han_nop asc'
 
     dot_do_an_id = fields.Many2one('quanly.dotdoan', string='Đợt đồ án', required=True, ondelete='cascade')
     ten_dot_bao_cao = fields.Char(string='Tên đợt báo cáo', required=True)
-    noi_dung_yeu_cau = fields.Text(string='Nội dung yêu cầu nộp')
+    noi_dung_yeu_cau = fields.Html(string='Nội dung yêu cầu nộp')
     thu_tu = fields.Integer(string='Thứ tự đợt', default=1, required=True)
     han_nop = fields.Date(string='Hạn nộp cuối cùng', required=True)
     ngay_mo = fields.Datetime(string='Mở nhận bài lúc', help='Để trống để nhận bài ngay. Trước giờ mở, sinh viên vẫn được lưu nháp.')
     han_nop_luc = fields.Datetime(string='Hạn nộp có giờ', help='Nếu có giờ cụ thể, ngày hạn nộp tự đồng bộ theo giờ Việt Nam. Sau hạn này bài được đánh dấu trễ.')
     ngay_dong = fields.Datetime(string='Ngừng nhận bài lúc', help='Sau thời điểm này hệ thống chặn nộp cả bài đầu và bản sửa. Để trống nếu vẫn nhận bài trễ.')
+    can_mem = fields.Boolean('Yêu cầu bản mềm', default=True)
+    can_cung = fields.Boolean('Yêu cầu bản cứng')
+    bat_buoc = fields.Boolean('Bắt buộc để xét bảo vệ', default=True)
+    nop_muon = fields.Boolean('Cho phép nộp trễ', default=True)
+    nguoi_duyet = fields.Selection([('gvhd','GVHD'),('admin','Admin')], required=True, default='gvhd', string='Người đánh giá')
+    mau_ids = fields.Many2many('ir.attachment','datn_period_files',string='Tài liệu hướng dẫn')
+
+    @api.constrains('can_mem','can_cung','la_ban_cuoi','bat_buoc','dot_do_an_id')
+    def _check_requirements(self):
+        for r in self:
+            if not r.can_mem and not r.can_cung:
+                raise ValidationError(_('Chọn ít nhất một hình thức nộp.'))
+            if r.la_ban_cuoi and (not r.can_mem or not r.bat_buoc):
+                raise ValidationError(_('Quyển cuối phải có bản mềm và bắt buộc để xét bảo vệ.'))
+            if r.la_ban_cuoi:
+                r.dot_do_an_id._serialize_choices()
+                if self.search_count([('dot_do_an_id','=',r.dot_do_an_id.id),('la_ban_cuoi','=',True)]) > 1:
+                    raise ValidationError(_('Đợt đã có mốc quyển báo cáo cuối cùng.'))
+
+    def action_missing(self):
+        self.ensure_one()
+        self.check_access('write')
+        submitted = self.bao_cao_ids.filtered(lambda r:r.la_ban_moi_nhat and r.trang_thai not in ('nhap','da_thu_hoi')).de_tai_id.dang_ky_id
+        return {'type':'ir.actions.act_window', 'name':_('Chưa nộp · %s',self.ten_dot_bao_cao),
+                'res_model':'quanly.dangky','views':[(False,'list'),(False,'form')],
+                'domain':[('dot_do_an_id','=',self.dot_do_an_id.id),('trang_thai','=','da_duyet'),('id','not in',submitted.ids)]}
+
+    def action_remind(self):
+        self.ensure_one()
+        self.check_access('write')
+        self.dot_do_an_id._check_open()
+        done = self.bao_cao_ids.filtered(lambda r:r.la_ban_moi_nhat and r.trang_thai in ('dat','dang_cho')
+            and (not self.can_cung or r.nhan_luc)).de_tai_id.sinh_vien_id
+        students = self.dot_do_an_id.dang_ky_ids.filtered(lambda r:r.trang_thai=='da_duyet').sinh_vien_id - done
+        self.env['quanly.thongbao']._notify_users(students.user_id, _('Nhắc nộp · %s', self.ten_dot_bao_cao),
+            _('Kiểm tra tệp và bản cứng cần nộp trước %s.', self.han_nop.strftime('%d/%m/%Y')))
+        return {'type':'ir.actions.client','tag':'display_notification','params':{'message':_('Đã nhắc %s sinh viên.',len(students)), 'type':'success'}}
+
     la_ban_cuoi = fields.Boolean(string='Là bản nộp hoàn thiện (Bản cuối)', default=False)
 
     bao_cao_ids = fields.One2many('quanly.baocao', 'dot_bao_cao_id', string='Danh sách bài nộp')
@@ -27,7 +66,7 @@ class DotBaoCao(models.Model):
     bai_nop_moi_nhat_id = fields.Many2one('quanly.baocao', compute='_compute_my_submission', string='Bài nộp mới nhất')
     ban_nhap_cua_toi_id = fields.Many2one('quanly.baocao', compute='_compute_my_submission', string='Bản nháp của tôi')
     trang_thai_bai_nop = fields.Selection([
-        ('chua_nop', 'Chưa nộp'), ('nhap', 'Đang soạn bản nháp'), ('da_thu_hoi', 'Đã thu hồi'), ('dang_cho', 'Chờ GVHD duyệt'),
+        ('chua_nop', 'Chưa nộp'), ('nhap', 'Đang soạn bản nháp'), ('da_thu_hoi', 'Đã thu hồi'), ('dang_cho', 'Chờ đánh giá'),
         ('dat', 'Đạt yêu cầu'), ('can_sua', 'Cần sửa và nộp lại'), ('khong_dat', 'Không đạt'),
     ], compute='_compute_my_submission', string='Bài nộp của tôi')
     duoc_nop_bao_cao = fields.Boolean(compute='_compute_my_submission')
@@ -94,7 +133,7 @@ class DotBaoCao(models.Model):
         now = fields.Datetime.now()
         if self.ngay_mo and now < self.ngay_mo:
             raise UserError(_('Mốc báo cáo chưa mở nhận bài. Bạn vẫn có thể chuẩn bị bản nháp.'))
-        if self.ngay_dong and now > self.ngay_dong:
+        if (not self.nop_muon and now > self._due_datetime()) or (self.ngay_dong and now > self.ngay_dong):
             raise UserError(_('Mốc báo cáo đã ngừng nhận bài. Liên hệ Khoa nếu cần gia hạn.'))
 
     @api.onchange('han_nop_luc')
@@ -148,7 +187,7 @@ class DotBaoCao(models.Model):
             title = _('Cập nhật mốc báo cáo: %s', period.ten_dot_bao_cao) if updated else _('Kế hoạch nộp báo cáo: %s', period.ten_dot_bao_cao)
             announcements.create({
                 'tieu_de': title, 'dot_do_an_id': period.dot_do_an_id.id, 'dot_bao_cao_id': period.id,
-                'noi_dung': Markup('<p>Đợt đồ án: <strong>%s</strong>.</p><p>Mốc báo cáo: <strong>%s</strong>; hạn nộp: <strong>%s</strong>.</p><p>%s</p><p>Sinh viên vào <strong>Tổng quan → Việc cần làm</strong> hoặc <strong>Đợt đồ án của tôi → Chuẩn bị báo cáo</strong>. Tải tệp và lưu nháp; bấm <strong>Nộp báo cáo</strong> khi hoàn tất. Chỉ bài đã nộp mới được chuyển tới GVHD.</p>') % (
+                'noi_dung': Markup('<p>Đợt đồ án: <strong>%s</strong>.</p><p>Mốc báo cáo: <strong>%s</strong>; hạn nộp: <strong>%s</strong>.</p><p>%s</p><p>Sinh viên vào <strong>Tổng quan → Việc cần làm</strong> hoặc <strong>Đợt đồ án của tôi → Chuẩn bị báo cáo</strong>. Tải tệp và lưu nháp; bấm <strong>Nộp báo cáo</strong> khi hoàn tất. Bài đã nộp được chuyển tới người đánh giá.</p>') % (
                     period.dot_do_an_id.ten_dot, period.ten_dot_bao_cao,
                     period._due_datetime().replace(tzinfo=pytz.UTC).astimezone(pytz.timezone('Asia/Ho_Chi_Minh')).strftime('%d/%m/%Y %H:%M'), period.noi_dung_yeu_cau or 'Nộp báo cáo theo yêu cầu của Khoa và GVHD.',
                 ),
@@ -164,6 +203,21 @@ class DotBaoCao(models.Model):
             if rec.thu_tu < 1:
                 raise ValidationError(_('Thứ tự đợt báo cáo phải lớn hơn 0.'))
 
+    @api.onchange('dot_do_an_id')
+    def _next_position(self):
+        for period in self:
+            if not period._origin and period.dot_do_an_id and not period._is_student_actor():
+                period.thu_tu = max(period.dot_do_an_id.dot_bao_cao_ids.mapped('thu_tu'),default=0)+1
+
+    def _bind_templates(self):
+        for period in self:
+            for file in period.mau_ids.sudo():
+                if file.res_model == period._name and file.res_id == period.id:
+                    continue
+                if file.create_uid != self.env.user or file.res_model not in (False,period._name) or file.res_id or file.res_field:
+                    raise AccessError(_('Chỉ dùng tệp tải lên cho mốc này.'))
+                file.write({'res_model':period._name,'res_id':period.id,'public':False})
+
     def _check_edit_periods(self, batches):
         batches._check_open()
         if self.env['quanly.detai'].sudo().search_count([
@@ -177,6 +231,7 @@ class DotBaoCao(models.Model):
         for vals in vals_list:
             self._check_edit_periods(self.env['quanly.dotdoan'].browse(vals.get('dot_do_an_id')))
         records = super().create(vals_list)
+        records._bind_templates()
         records._notify_report_periods()
         return records
 
@@ -186,13 +241,17 @@ class DotBaoCao(models.Model):
         if 'dot_do_an_id' in vals and any(period.dot_do_an_id.id != vals['dot_do_an_id'] for period in self):
             if self.mapped('bao_cao_ids') or self.env['quanly.thongbao'].search_count([('dot_bao_cao_id', 'in', self.ids)]):
                 raise UserError(_('Không thể chuyển mốc báo cáo đã có bài nộp hoặc thông báo sang đợt đồ án khác.'))
-        if set(vals) & {'dot_do_an_id', 'thu_tu', 'la_ban_cuoi'}:
+        if set(vals) & {'can_mem','can_cung','nguoi_duyet','bat_buoc','la_ban_cuoi'} and self.mapped('bao_cao_ids'):
+            raise UserError(_('Đã có bài nộp. Không đổi hình thức, người duyệt hoặc điều kiện xét bảo vệ.'))
+        if set(vals) & {'dot_do_an_id', 'thu_tu', 'la_ban_cuoi','bat_buoc'}:
             self._check_edit_periods(self.mapped('dot_do_an_id'))
             if vals.get('dot_do_an_id'):
                 self._check_edit_periods(self.env['quanly.dotdoan'].browse(vals['dot_do_an_id']))
         planning = set(vals) & {'ten_dot_bao_cao', 'noi_dung_yeu_cau', 'han_nop', 'han_nop_luc', 'ngay_mo', 'ngay_dong', 'thu_tu', 'la_ban_cuoi'}
         changed = self.filtered(lambda rec: any(rec[name] != rec._fields[name].convert_to_cache(vals[name], rec) for name in planning))
         result = super().write(vals)
+        if 'mau_ids' in vals:
+            self._bind_templates()
         changed._notify_report_periods(updated=True)
         return result
 
@@ -206,8 +265,16 @@ class DotBaoCao(models.Model):
 class BaoCao(models.Model):
     _inherit = 'quanly.ui.permissions'
     _name = 'quanly.baocao'
+    _table = 'baocao'
     _description = 'Báo cáo tiến độ đề tài'
     _rec_name = 'ten_tep'
+
+    @api.depends('dot_bao_cao_id.ten_dot_bao_cao','phien_ban','de_tai_id.sinh_vien_id.ho_ten')
+    def _compute_display_name(self):
+        for report in self:
+            version = _('Lần %s',report.phien_ban) if report.phien_ban else _('Bản nháp')
+            report.display_name = ' · '.join(filter(None, [report.dot_bao_cao_id.ten_dot_bao_cao,
+                                            report.de_tai_id.sinh_vien_id.ho_ten,version]))
     _order = 'create_date desc, id desc'
 
     de_tai_id = fields.Many2one('quanly.detai', string='Đề tài', required=True, ondelete='cascade')
@@ -215,11 +282,31 @@ class BaoCao(models.Model):
     dot_bao_cao_id = fields.Many2one('quanly.dotbaocao', string='Mốc báo cáo', required=True, ondelete='restrict')
     phien_ban = fields.Integer(string='Phiên bản nộp', default=0, readonly=True, copy=False)
     ten_tep = fields.Char(string='Tên tệp báo cáo', default='Bản nháp báo cáo')
-    file_bao_cao = fields.Binary(string='Tệp đính kèm (PDF/Word)')
+    can_cung = fields.Boolean(related='dot_bao_cao_id.can_cung', string='Cần bản cứng')
+    can_mem = fields.Boolean(related='dot_bao_cao_id.can_mem')
+    huong_dan = fields.Html(related='dot_bao_cao_id.noi_dung_yeu_cau', string='Yêu cầu')
+    tai_lieu_ids = fields.Many2many(related='dot_bao_cao_id.mau_ids', string='Tài liệu')
+    tep_ids = fields.Many2many('ir.attachment','datn_report_files',string='Tệp nộp')
+    nhan_luc = fields.Datetime('Đã nhận bản cứng lúc', readonly=True, copy=False)
+    nguoi_nhan_id = fields.Many2one('res.users',string='Người nhận',readonly=True, copy=False)
+    ghi_chu_nhan = fields.Char('Ghi chú nhận bản cứng', copy=False)
+    file_bao_cao = fields.Binary(string='Tệp chính')
+
+    def action_receive(self):
+        self.check_access('write')
+        if not self._is_bcn():
+            raise AccessError(_('Chỉ Admin được xác nhận bản cứng.'))
+        self._lock_topics()
+        self.mapped('dot_do_an_id')._check_open()
+        for r in self:
+            if not r.can_cung or r.nhan_luc or r.trang_thai != 'dang_cho' or r._latest_submission() != r:
+                raise UserError(_('Chỉ chọn bài mới nhất đang chờ nhận bản cứng.'))
+        super().write({'nhan_luc':fields.Datetime.now(), 'nguoi_nhan_id':self.env.uid})
+
     url_tep = fields.Char(string='Đường dẫn tệp báo cáo', compute='_compute_url_tep', store=True)
     ngay_nop = fields.Datetime(string='Ngày nộp', readonly=True, copy=False)
     nop_tre = fields.Boolean(string='Nộp trễ hạn', compute='_compute_nop_tre', store=True)
-    phan_hoi_gvhd = fields.Text(string='Nhận xét / Phản hồi của GVHD')
+    phan_hoi_gvhd = fields.Text(string='Nhận xét')
     bat_dau_duyet_luc = fields.Datetime(string='GVHD bắt đầu xử lý', readonly=True, copy=False)
     thu_hoi_luc = fields.Datetime(string='Thời gian thu hồi', readonly=True, copy=False)
     ban_truoc_id = fields.Many2one('quanly.baocao', string='Bản nộp trước', readonly=True, copy=False, ondelete='set null')
@@ -229,7 +316,7 @@ class BaoCao(models.Model):
     duoc_sua_nhap = fields.Boolean(compute='_compute_workflow_actions')
     duoc_thu_hoi = fields.Boolean(compute='_compute_workflow_actions')
     trang_thai = fields.Selection([
-        ('nhap', 'Bản nháp'), ('dang_cho', 'Đã nộp - Chờ GVHD duyệt'),
+        ('nhap', 'Bản nháp'), ('dang_cho', 'Đã nộp - Chờ đánh giá'),
         ('dat', 'Đạt yêu cầu'), ('can_sua', 'Cần sửa và nộp lại'),
         ('khong_dat', 'Không đạt'), ('da_thu_hoi', 'Đã thu hồi'),
     ], string='Trạng thái', default='nhap', required=True, copy=False)
@@ -247,7 +334,7 @@ class BaoCao(models.Model):
     def _lock_topics(self):
         ids = sorted(self.mapped('de_tai_id').ids)
         if ids:
-            self.env.cr.execute('SELECT id FROM quanly_detai WHERE id IN %s ORDER BY id FOR UPDATE', [tuple(ids)])
+            self.env.cr.execute('SELECT id FROM detai WHERE id IN %s ORDER BY id FOR UPDATE', [tuple(ids)])
 
     def _check_owner(self):
         self.check_access('read')
@@ -306,12 +393,12 @@ class BaoCao(models.Model):
             report.duoc_sua_nhap = active and report.trang_thai == 'nhap'
             report.duoc_nop_lai = active and report.la_ban_moi_nhat and report.trang_thai in ('can_sua', 'khong_dat', 'da_thu_hoi')
             report.duoc_thu_hoi = bool(active and report.la_ban_moi_nhat and report.trang_thai == 'dang_cho'
-                and not report.bat_dau_duyet_luc and not report.phan_hoi_gvhd and report._within_withdrawal_deadline())
+                and not report.nhan_luc and not report.bat_dau_duyet_luc and not report.phan_hoi_gvhd and report._within_withdrawal_deadline())
 
-    @api.depends('file_bao_cao', 'ten_tep')
+    @api.depends('file_bao_cao', 'ten_tep','tep_ids')
     def _compute_url_tep(self):
         for report in self:
-            report.url_tep = f'/web/content?model=quanly.baocao&id={report.id}&field=file_bao_cao&filename_field=ten_tep&download=true' if report.id and report.file_bao_cao else False
+            report.url_tep = f'/web/content?model=quanly.baocao&id={report.id}&field=file_bao_cao&filename_field=ten_tep&download=true' if report.id and report.file_bao_cao else (f"/web/content/{report.tep_ids[0].id}?download=true" if report.tep_ids else False)
 
     @api.constrains('de_tai_id', 'dot_bao_cao_id', 'ban_truoc_id')
     def _check_report_links(self):
@@ -343,7 +430,7 @@ class BaoCao(models.Model):
                 raise UserError(_('Chỉ tạo bản nháp khi đề tài và đợt đang thực hiện.'))
             if vals.get('trang_thai', 'nhap') != 'nhap' or vals.get('phien_ban', 0) != 0 or vals.get('ngay_nop') or vals.get('phan_hoi_gvhd') or vals.get('bat_dau_duyet_luc') or vals.get('thu_hoi_luc'):
                 raise AccessError(_('Ngày nộp, phiên bản và kết quả do hệ thống xác nhận bằng nút nghiệp vụ.'))
-            self.env.cr.execute('SELECT id FROM quanly_detai WHERE id=%s FOR UPDATE', [topic.id])
+            self.env.cr.execute('SELECT id FROM detai WHERE id=%s FOR UPDATE', [topic.id])
             if self.search_count([('de_tai_id', '=', topic.id), ('dot_bao_cao_id', '=', period.id), ('trang_thai', '=', 'nhap')]):
                 raise UserError(_('Bạn đã có bản nháp ở mốc này. Hãy mở bản nháp hiện có để tiếp tục.'))
             latest = self.search([('de_tai_id', '=', topic.id), ('dot_bao_cao_id', '=', period.id),
@@ -351,10 +438,23 @@ class BaoCao(models.Model):
             if latest and latest.trang_thai not in ('can_sua', 'khong_dat', 'da_thu_hoi'):
                 raise UserError(_('Bài mới nhất đang chờ duyệt hoặc đã đạt. Chỉ chuẩn bị bản sửa khi bài được thu hồi hoặc GVHD yêu cầu.'))
             source = vals.get('ban_truoc_id') or self.env.context.get('datn_revision_from_id') or self.env.context.get('default_ban_truoc_id')
+            vals.update(nhan_luc=False, nguoi_nhan_id=False, ghi_chu_nhan=False)
             vals.update({'trang_thai': 'nhap', 'phien_ban': 0, 'ngay_nop': False, 'phan_hoi_gvhd': False,
                          'bat_dau_duyet_luc': False, 'thu_hoi_luc': False, 'ban_truoc_id': source or False})
             vals.pop('url_tep', None)
-        return super().create(vals_list)
+        reports = super().create(vals_list)
+        reports._attach_files()
+        return reports
+
+    def _attach_files(self):
+        for report in self:
+            for attachment in report.tep_ids.sudo():
+                if attachment.create_uid != self.env.user or attachment.res_model not in (False, report._name) or attachment.res_field:
+                    raise AccessError(_('Chỉ dùng tệp bạn tải lên cho báo cáo này.'))
+                if attachment.res_id and attachment.res_id != report.id:
+                    raise AccessError(_('Tệp đã thuộc báo cáo khác.'))
+                else:
+                    attachment.write({'res_id':report.id,'res_model':report._name,'public':False})
 
     def action_luu_nhap(self):
         self._check_owner()
@@ -372,7 +472,7 @@ class BaoCao(models.Model):
         self._check_execution()
         if self.trang_thai != 'nhap':
             raise UserError(_('Bài đã được nộp. Hãy xem trạng thái hiện tại.'))
-        if not self.file_bao_cao or not (self.ten_tep or '').strip():
+        if self.can_mem and not self.tep_ids and not (self.file_bao_cao and (self.ten_tep or '').strip()):
             raise ValidationError(_('Cần tải lên tệp báo cáo và có tên tệp trước khi nộp.'))
         self.dot_bao_cao_id._check_submission_window()
         latest = self._latest_submission()
@@ -380,7 +480,8 @@ class BaoCao(models.Model):
             raise UserError(_('Bài mới nhất đang chờ duyệt hoặc đã đạt. Thu hồi bài chưa được xử lý hoặc chờ GVHD yêu cầu sửa.'))
         if self.ban_truoc_id and self.ban_truoc_id != latest:
             raise UserError(_('Đã có phiên bản mới hơn. Hãy xem bản mới nhất trước khi nộp.'))
-        super().write({'trang_thai': 'dang_cho', 'phien_ban': (latest.phien_ban or 0) + 1,
+        label = self.ten_tep if self.file_bao_cao else (', '.join(self.tep_ids.mapped('name')) or _('Bản cứng'))
+        super().write({'ten_tep':label,'trang_thai': 'dang_cho', 'phien_ban': (latest.phien_ban or 0) + 1,
                        'ngay_nop': fields.Datetime.now(), 'bat_dau_duyet_luc': False})
         self.env['quanly.thongbao']._create_report_event(self, 'submitted')
         return self._open_form()
@@ -390,7 +491,7 @@ class BaoCao(models.Model):
         self._check_owner()
         self._lock_topics()
         self._check_execution()
-        if self.trang_thai != 'dang_cho' or self._latest_submission() != self or self.bat_dau_duyet_luc or self.phan_hoi_gvhd:
+        if self.trang_thai != 'dang_cho' or self._latest_submission() != self or self.nhan_luc or self.bat_dau_duyet_luc or self.phan_hoi_gvhd:
             raise UserError(_('Chỉ thu hồi bài mới nhất đang chờ duyệt và GVHD chưa bắt đầu xử lý.'))
         if not self._within_withdrawal_deadline():
             raise UserError(_('Đã quá hạn thu hồi. Bạn có thể nộp bản sửa khi GVHD yêu cầu.'))
@@ -398,7 +499,7 @@ class BaoCao(models.Model):
             raise UserError(_('Bạn đã có bản nháp ở mốc này. Hãy xử lý bản nháp trước khi thu hồi.'))
         super().write({'trang_thai': 'da_thu_hoi', 'thu_hoi_luc': fields.Datetime.now()})
         draft = self.create({'de_tai_id': self.de_tai_id.id, 'dot_bao_cao_id': self.dot_bao_cao_id.id,
-                             'ten_tep': self.ten_tep, 'file_bao_cao': self.file_bao_cao, 'ban_truoc_id': self.id})
+                             'ten_tep': self.ten_tep, 'file_bao_cao': self.file_bao_cao, 'tep_ids': [fields.Command.set([f.copy({'res_id':0}).id for f in self.tep_ids])], 'ban_truoc_id': self.id})
         self.env['quanly.thongbao']._create_report_event(self, 'withdrawn')
         return draft._open_form()
 
@@ -433,8 +534,9 @@ class BaoCao(models.Model):
 
     def _check_can_review(self):
         self.check_access('write')
-        if not self._is_bcn() and (not self.env.user.has_group('quanly_datn.group_datn_giang_vien') or any(r.de_tai_id.giang_vien_huong_dan_id.user_id != self.env.user for r in self)):
-            raise AccessError(_('Chỉ GVHD được phản hồi báo cáo của sinh viên mình hướng dẫn.'))
+        for r in self:
+            if not (r._is_bcn() if r.dot_bao_cao_id.nguoi_duyet == 'admin' else r.de_tai_id.giang_vien_huong_dan_id.user_id == self.env.user):
+                raise AccessError(_('Bạn không phải người đánh giá mốc báo cáo này.'))
         self.mapped('dot_do_an_id')._check_open()
         for report in self:
             if report.trang_thai in ('nhap', 'da_thu_hoi') or report._latest_submission() != report:
@@ -452,14 +554,22 @@ class BaoCao(models.Model):
 
     def write(self, vals):
         self.check_access('write')
+        if set(vals) == {'ghi_chu_nhan'} and self._is_bcn() and all(r.can_cung and r.trang_thai == 'dang_cho' for r in self):
+            self.mapped('dot_do_an_id')._check_open()
+            return super().write(vals)
         if self.env['quanly.dotbaocao']._is_student_actor():
             self._check_owner()
-            if any(r.trang_thai != 'nhap' for r in self) or not set(vals).issubset({'ten_tep', 'file_bao_cao'}):
+            if any(r.trang_thai != 'nhap' for r in self) or not set(vals).issubset({'ten_tep', 'file_bao_cao','tep_ids'}):
                 raise AccessError(_('Sinh viên chỉ sửa tệp/tên tệp trong bản nháp. Dùng nút nghiệp vụ để nộp hoặc thu hồi.'))
             self._check_execution()
-            return super().write(vals)
+            result = super().write(vals)
+            if 'tep_ids' in vals:
+                self._attach_files()
+            return result
         self._lock_topics()
         self._check_can_review()
+        if vals.get('trang_thai') == 'dat' and any(r.can_cung and not r.nhan_luc for r in self):
+            raise UserError(_('Chờ Admin xác nhận đã nhận bản cứng.'))
         if not set(vals).issubset({'phan_hoi_gvhd', 'trang_thai'}) or ('trang_thai' in vals and vals['trang_thai'] not in ('dat', 'can_sua', 'khong_dat')):
             raise AccessError(_('GVHD chỉ cập nhật nhận xét và kết quả đánh giá; tệp đã nộp không được ghi đè.'))
         changed = self.filtered(lambda r: any(r[name] != value for name, value in vals.items()))
@@ -467,6 +577,8 @@ class BaoCao(models.Model):
         if changed:
             values['bat_dau_duyet_luc'] = fields.Datetime.now()
         result = super().write(values)
+        if vals.get('trang_thai') in ('can_sua', 'khong_dat'):
+            changed.mapped('de_tai_id')._return_for_revision()
         for report in changed:
             if report.trang_thai in ('dat', 'can_sua', 'khong_dat'):
                 self.env['quanly.thongbao']._create_report_event(report, report.trang_thai)
@@ -509,3 +621,22 @@ class BaoCao(models.Model):
                 report.nop_tre = pytz.UTC.localize(report.ngay_nop).astimezone(pytz.timezone('Asia/Ho_Chi_Minh')).date() > report.dot_bao_cao_id.han_nop
             else:
                 report.nop_tre = False
+
+
+class ReportAttachment(models.Model):
+    _inherit = 'ir.attachment'
+
+    def _check_report_history(self):
+        ids = [a.res_id for a in self.sudo() if a.res_model == 'quanly.baocao' and a.res_id and not a.res_field]
+        if ids and self.env['quanly.baocao'].sudo().search_count([('id','in',ids), ('trang_thai','!=','nhap'),
+                                                             ('tep_ids','in',self.ids)]):
+            raise AccessError(_('Tệp thuộc phiên bản đã nộp. Hãy tạo bản nộp mới.'))
+
+    def write(self, vals):
+        if set(vals) & {'datas','raw','name','res_id','res_model','public','res_field','type','url'}:
+            self._check_report_history()
+        return super().write(vals)
+
+    def unlink(self):
+        self._check_report_history()
+        return super().unlink()

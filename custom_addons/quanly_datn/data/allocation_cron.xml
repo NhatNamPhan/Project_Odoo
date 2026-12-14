@@ -1,0 +1,10 @@
+<odoo>
+    <record id="cron_allocate_topics" model="ir.cron">
+        <field name="name">ĐATN · Phân đề tài sau hạn đăng ký</field>
+        <field name="model_id" ref="model_quanly_dotdoan"/>
+        <field name="state">code</field>
+        <field name="code">model._cron_allocate()</field>
+        <field name="interval_number">1</field>
+        <field name="interval_type">minutes</field>
+    </record>
+</odoo>

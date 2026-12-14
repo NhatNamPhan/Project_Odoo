@@ -1,0 +1,64 @@
+<odoo>
+    <template id="report_receipt_list">
+        <t t-call="web.html_container">
+            <t t-foreach="docs" t-as="period">
+                <div class="page" t-if="user.has_group('quanly_datn.group_datn_ban_chu_nhiem')">
+                    <h3>Danh sách ký nhận bản cứng</h3>
+                    <h4 t-field="period.ten_dot_bao_cao"/>
+                    <p><span t-field="period.dot_do_an_id"/> · Hạn nộp <span t-field="period.han_nop"/></p>
+                    <table class="table table-bordered">
+                        <thead><tr><th>STT</th><th>MSSV</th><th>Họ tên</th><th>Lớp</th><th style="width:24%">Sinh viên ký tên</th></tr></thead>
+                        <tbody>
+                            <tr t-foreach="period.dot_do_an_id.dang_ky_ids.filtered_domain([('trang_thai','=','da_duyet')]).sinh_vien_id.sorted('ma_sv')" t-as="sv" style="height:42px">
+                                <td t-esc="sv_index+1"/><td><span t-field="sv.ma_sv"/></td><td><span t-field="sv.ho_ten"/></td>
+                                <td><span t-field="sv.lop_sinh_hoat_id"/></td><td/>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </t>
+        </t>
+    </template>
+    <record id="print_receipt_list" model="ir.actions.report">
+        <field name="name">Danh sách ký nhận bản cứng</field>
+        <field name="model">quanly.dotbaocao</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">quanly_datn.report_receipt_list</field>
+        <field name="binding_model_id" ref="model_quanly_dotbaocao"/>
+        <field name="groups_id" eval="[(4,ref('group_datn_ban_chu_nhiem'))]"/>
+    </record>
+    <template id="report_personal_grade">
+        <t t-call="web.html_container">
+            <div t-foreach="docs" t-as="paper" class="page">
+                <h3>Phiếu đánh giá bảo vệ đồ án tốt nghiệp</h3>
+                <p><strong t-field="paper.hoi_dong_id"/> · <span t-field="paper.hoi_dong_id.thoi_gian_bao_ve"/></p>
+                <h4 t-field="paper.de_tai_id.ten_de_tai"/>
+                <p><span t-field="paper.de_tai_id.sinh_vien_id.ho_ten"/> · <span t-field="paper.de_tai_id.sinh_vien_id.ma_sv"/></p>
+                <p><span t-field="paper.giang_vien_id.ho_ten"/> · <span t-field="paper.vai_tro"/></p>
+                <table class="table table-bordered">
+                    <thead><tr><th>Tiêu chí</th><th>Điểm</th></tr></thead>
+                    <tbody>
+                        <tr><td>Tính mới (1)</td><td><span t-field="paper.hd_moi"/></td></tr>
+                        <tr><td>Giải quyết vấn đề (2)</td><td><span t-field="paper.hd_ky_nang"/></td></tr>
+                        <tr><td>Chất lượng sản phẩm (2)</td><td><span t-field="paper.hd_san_pham"/></td></tr>
+                        <tr><td>Công cụ và tài liệu (1)</td><td><span t-field="paper.hd_cong_cu"/></td></tr>
+                        <tr><td>Nội dung thuyết trình (1)</td><td><span t-field="paper.hd_noi_dung"/></td></tr>
+                        <tr><td>Kỹ năng thuyết trình (1)</td><td><span t-field="paper.hd_trinh_bay"/></td></tr>
+                        <tr><td>Trả lời câu hỏi (2)</td><td><span t-field="paper.hd_tra_loi"/></td></tr>
+                        <tr><th>Tổng điểm (10)</th><td><span t-if="paper.trang_thai=='da_cham'" t-field="paper.diem_cham"/><span t-else="">Chưa xác nhận</span></td></tr>
+                    </tbody>
+                </table>
+                <h5>Nhận xét</h5><div t-field="paper.nhan_xet"/>
+                <p class="text-end mt-5">Giảng viên ký và ghi rõ họ tên</p>
+            </div>
+        </t>
+    </template>
+    <record id="print_personal_grade" model="ir.actions.report">
+        <field name="name">Phiếu đánh giá bảo vệ</field>
+        <field name="model">quanly.phieuchamdiem</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">quanly_datn.report_personal_grade</field>
+        <field name="binding_model_id" ref="model_quanly_phieuchamdiem"/>
+        <field name="groups_id" eval="[(4,ref('group_datn_giang_vien'))]"/>
+    </record>
+</odoo>

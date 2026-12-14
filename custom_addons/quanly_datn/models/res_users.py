@@ -5,8 +5,9 @@ from odoo.exceptions import AccessError, ValidationError
 class ResUsers(models.Model):
     _inherit = 'res.users'
 
+    datn_initial_password = fields.Boolean(copy=False, groups='base.group_system')
     datn_role = fields.Selection([
-        ('bcn', 'Ban Chủ nhiệm Khoa / Giáo vụ'),
+        ('bcn', 'Admin (Khoa / Bộ môn)'),
         ('giang_vien', 'Giảng viên'),
         ('sinh_vien', 'Sinh viên'),
     ], compute='_compute_datn_identity', store=True, string='Vai trò ĐATN')

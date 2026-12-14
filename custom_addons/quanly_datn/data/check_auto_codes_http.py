@@ -9,7 +9,7 @@ from urllib.request import HTTPCookieProcessor, Request, build_opener
 from lxml import etree
 
 database = sys.argv[1]
-assert database.startswith('datn_auto_codes_') and database != 'datn_db'
+assert database.startswith('datn_v4_') and database != 'datn_db'
 url = 'http://127.0.0.1:' + (sys.argv[2] if len(sys.argv) > 2 else '8071')
 login = sys.argv[3] if len(sys.argv) > 3 else 'admin'
 run_id = uuid.uuid4().hex[:8]
@@ -51,7 +51,7 @@ print('PASS HTTP: New forms display readonly placeholders and ignore forged defa
 def save(index):
     client = Client()
     return client.call('quanly.dotdoan', 'create', [{
-        'ten_dot': 'Concurrent code ' + run_id + '-' + str(index), 'nien_khoa': '2026', 'ma_hoc_phan': 'SCHOOL_HP_01',
+        'ngay_bat_dau': '2026-09-10', 'nien_khoa': '2026-2027', 'ma_hoc_phan': f'HP_{run_id}_{index}',
     }])
 
 
@@ -61,10 +61,10 @@ rows = admin.call('quanly.dotdoan', 'read', [ids], fields=['ma_dot'])
 codes = [row['ma_dot'] for row in rows]
 assert len(set(codes)) == 8 and all(re.fullmatch(r'DOT-\d{4}-\d{4,}', code) for code in codes)
 print('PASS HTTP: 8 concurrent saves allocate distinct valid codes, including first allocation of a year')
-admin.denied('quanly.dotdoan', 'create', [{'ten_dot': 'Manual code', 'nien_khoa': '2026', 'ma_dot': 'MANUAL'}], 'không được nhập tay')
+admin.denied('quanly.dotdoan', 'create', [{'ngay_bat_dau': '2026-09-10', 'ma_hoc_phan': 'HP', 'nien_khoa': '2026-2027', 'ma_dot': 'MANUAL'}], 'không được nhập tay')
 admin.denied('quanly.dotdoan', 'write', [[ids[0]], {'ma_dot': 'EDITED'}], 'Không thể thay đổi')
-admin.denied('quanly.dotdoan', 'write', [[ids[0]], {'ma_hoc_phan': 'EDITED'}], 'Không thể thay đổi')
-copied = admin.call('quanly.dotdoan', 'copy', [[ids[0]]])
+admin.denied('quanly.dotdoan', 'write', [[ids[0]], {'ma_hoc_phan': ''}], 'không được để trống')
+copied = admin.call('quanly.dotdoan', 'copy', [[ids[0]], {'ngay_bat_dau': '2026-09-10', 'ma_hoc_phan': 'HP_COPY'}])
 copied = copied[0] if isinstance(copied, list) else copied
 copy_code = admin.call('quanly.dotdoan', 'read', [[copied]], fields=['ma_dot'])[0]['ma_dot']
 assert copy_code not in codes and re.fullmatch(r'DOT-\d{4}-\d{4,}', copy_code)

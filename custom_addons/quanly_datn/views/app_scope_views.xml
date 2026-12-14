@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+    <!-- This deployment exposes only the graduation project application.
+         These are base menus; authentication/account preferences remain available. -->
+    <record id="base.menu_management" model="ir.ui.menu">
+        <field name="active" eval="False"/>
+    </record>
+    <record id="base.menu_administration" model="ir.ui.menu">
+        <field name="active" eval="False"/>
+    </record>
+    <record id="base.menu_tests" model="ir.ui.menu">
+        <field name="active" eval="False"/>
+    </record>
+</odoo>

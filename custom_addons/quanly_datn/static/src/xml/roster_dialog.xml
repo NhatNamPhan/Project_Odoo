@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="quanly_datn.ImportStudentsDialog">
+        <Dialog title="'Import sinh viên từ Excel'" size="'xl'">
+            <p class="fw-bold" t-esc="props.batchName"/>
+            <p>Nhập tối đa 500 sinh viên (5 MB). Dùng mã lớp có trong danh mục. Email để trống sẽ được điền theo MSSV@sv.ute.udn.vn.</p>
+            <div t-if="state.error" class="alert alert-danger" role="alert" t-esc="state.error"/>
+            <div t-if="state.result" class="alert alert-success" role="status" t-esc="state.result.message"/>
+            <div class="row g-3 mb-3" t-if="!state.result">
+                <div class="col-md-6">
+                    <label class="form-label" for="datn-roster-file">File Excel</label>
+                    <input id="datn-roster-file" type="file" accept=".xlsx,.xls" class="form-control" t-on-change="chooseFile" t-att-disabled="state.busy"/>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label" for="datn-roster-sheet">Tên sheet (tùy chọn)</label>
+                    <input id="datn-roster-sheet" type="text" class="form-control" placeholder="Để trống để tự tìm" t-att-value="state.sheet" t-on-input="changeSheet" t-att-disabled="state.busy"/>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label" for="datn-roster-password">Mật khẩu ban đầu cho tài khoản mới</label>
+                    <input id="datn-roster-password" placeholder="Tối thiểu 8 ký tự" type="password" class="form-control" autocomplete="new-password" t-model="state.password" t-att-disabled="state.busy"/>
+                </div>
+                <div class="col-md-6 align-self-end">
+                    <p class="text-muted mb-0">Đăng nhập bằng MSSV. Tài khoản đã có giữ nguyên mật khẩu. Nhập đủ ngày sinh và lớp sinh hoạt.</p>
+                </div>
+            </div>
+            <div t-if="state.busy" class="alert alert-info" role="status"><i class="fa fa-spinner fa-spin me-2"/>Đang xử lý…</div>
+            <t t-if="state.preview">
+                <p t-esc="state.preview.message"/>
+                <div class="d-flex flex-wrap gap-3 mb-3">
+                    <span>Tổng: <strong t-esc="state.preview.rows.length"/></span>
+                    <span>Tài khoản mới: <strong t-esc="state.preview.counts.moi"/></span>
+                    <span>Dùng tài khoản đã có: <strong t-esc="state.preview.counts.co_san"/></span>
+                    <span>Đã có trong đợt: <strong t-esc="state.preview.counts.bo_qua"/></span>
+                    <span t-att-class="state.preview.counts.loi ? 'text-danger' : ''">Cần sửa: <strong t-esc="state.preview.counts.loi"/></span>
+                </div>
+                <div class="alert alert-warning" role="alert" t-if="state.preview.counts.loi">Danh sách còn lỗi. Sửa các dòng được đánh dấu trong file, tải lại và kiểm tra trước khi import.</div>
+                <div class="table-responsive" style="max-height: 45vh; overflow: auto;">
+                    <table class="table table-sm table-hover align-middle">
+                        <thead class="sticky-top bg-white"><tr><th>Dòng</th><th>MSSV</th><th>Họ tên</th><th>Email</th><th>Ngày sinh</th><th>Lớp sinh hoạt</th><th>Xử lý</th><th>Chi tiết lỗi</th></tr></thead>
+                        <tbody>
+                            <tr t-foreach="state.preview.rows" t-as="row" t-key="row.dong_excel" t-att-class="row.ket_qua === 'loi' ? 'text-danger' : (row.ket_qua === 'bo_qua' ? 'text-muted' : '')">
+                                <td t-esc="row.dong_excel"/><td class="text-nowrap" t-esc="row.ma_sv"/>
+                                <td class="text-nowrap" t-esc="row.ho_ten"/><td t-esc="row.email"/>
+                                <td class="text-nowrap" t-esc="row.ngay_sinh"/><td t-esc="row.lop_excel"/>
+                                <td class="text-nowrap" t-esc="statusLabel(row.ket_qua)"/><td style="min-width: 14rem" t-esc="row.ghi_chu"/>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </t>
+            <t t-set-slot="footer">
+                <button t-if="!state.result" class="btn btn-primary" t-on-click="preview" t-att-disabled="state.busy || !state.file"><t t-if="state.preview">Kiểm tra lại</t><t t-else="">Kiểm tra dữ liệu</t></button>
+                <button t-if="state.preview &amp;&amp; !state.preview.counts.loi &amp;&amp; !state.result" class="btn btn-primary" t-on-click="confirm" t-att-disabled="state.busy || state.password.length &lt; 6">Xác nhận import</button>
+                <a t-if="!state.result" href="/quanly_datn/static/templates/danh_sach_sinh_vien.xlsx" download="danh_sach_sinh_vien.xlsx" class="btn btn-secondary">Tải file mẫu</a>
+                <button class="btn btn-secondary" t-on-click="props.close" t-att-disabled="state.busy">Đóng</button>
+            </t>
+        </Dialog>
+    </t>
+</templates>

@@ -6,6 +6,7 @@ from markupsafe import Markup
 class ThongBao(models.Model):
     _inherit = 'quanly.ui.permissions'
     _name = 'quanly.thongbao'
+    _table = 'thongbao'
     _description = 'Thông báo đợt đồ án'
     _rec_name = 'tieu_de'
     _order = 'ngay_tao desc'
@@ -41,6 +42,15 @@ class ThongBao(models.Model):
         records._tao_nguoi_nhan_tu_dot_do_an()
         return records
 
+    @api.model
+    def _notify_users(self, users, title, body):
+        from markupsafe import escape
+        if users:
+            self.with_user(self.env.ref('base.user_admin')).with_context({}).create({
+                'tieu_de': title, 'noi_dung': str(escape(body)),
+                'nguoi_nhan_ids': [fields.Command.create({'nguoi_nhan_id': uid}) for uid in set(users.ids)],
+            })
+
     def _tao_nguoi_nhan_tu_dot_do_an(self):
         recipient_model = self.env['quanly.nguoinhanthongbao']
         for record in self:
@@ -50,6 +60,8 @@ class ThongBao(models.Model):
                 lambda dang_ky: dang_ky.trang_thai == 'da_duyet'
             ).mapped('sinh_vien_id.user_id')
             topics = self.env['quanly.detai'].search([('dot_do_an_id', '=', record.dot_do_an_id.id)])
+            users |= record.dot_do_an_id.guide_ids.giang_vien_id.user_id
+            users |= record.dot_do_an_id.dang_ky_ids.mapped('gvhd_id.user_id')
             users |= topics.mapped('giang_vien_huong_dan_id.user_id')
             users |= record.dot_do_an_id.hoi_dong_ids.mapped('thanh_vien_ids.giang_vien_id.user_id')
             users = users.filtered('active')
@@ -102,14 +114,16 @@ class ThongBao(models.Model):
         if event in ('submitted', 'withdrawn'):
             if actor != student:
                 raise AccessError(_('Chỉ sinh viên sở hữu được gửi thao tác nộp/thu hồi.'))
-            recipient = guide
+            recipient = (self.env.ref('quanly_datn.group_datn_ban_chu_nhiem').sudo().users.filtered('active')
+                         if report.dot_bao_cao_id.nguoi_duyet == 'admin' else guide)
         else:
             if actor != guide and not actor.has_group('quanly_datn.group_datn_ban_chu_nhiem'):
                 raise AccessError(_('Chỉ GVHD/BCN được gửi phản hồi báo cáo.'))
             recipient = student
         labels = {'submitted': _('Sinh viên đã nộp báo cáo'), 'withdrawn': _('Sinh viên đã thu hồi bài'),
+                  'pb_bo_sung': _('Giảng viên phản biện yêu cầu bổ sung bản cuối'),
                   'dat': _('Báo cáo đã đạt yêu cầu'), 'can_sua': _('GVHD yêu cầu sửa báo cáo'), 'khong_dat': _('Báo cáo chưa đạt yêu cầu')}
-        if event not in labels or not recipient.active:
+        if event not in labels or not recipient:
             return self.browse()
         values = {
             'tieu_de': '%s - %s' % (labels[event], report.dot_bao_cao_id.ten_dot_bao_cao),
@@ -123,7 +137,7 @@ class ThongBao(models.Model):
             'bao_cao_id': False if event == 'withdrawn' else report.id,
         }
         notice = super(ThongBao, self.sudo()).create(values)
-        self.env['quanly.nguoinhanthongbao'].sudo().create({'thong_bao_id': notice.id, 'nguoi_nhan_id': recipient.id})
+        self.env['quanly.nguoinhanthongbao'].sudo().create([{'thong_bao_id': notice.id, 'nguoi_nhan_id': uid} for uid in recipient.ids])
         return notice
 
     def action_mo_lien_quan(self):
@@ -152,6 +166,7 @@ class ThongBao(models.Model):
 
 class TepThongBao(models.Model):
     _name = 'quanly.tepthongbao'
+    _table = 'tepthongbao'
     _description = 'Tệp đính kèm thông báo'
     _rec_name = 'ten_tep'
 
@@ -192,6 +207,7 @@ class TepThongBao(models.Model):
 
 class NguoiNhanThongBao(models.Model):
     _name = 'quanly.nguoinhanthongbao'
+    _table = 'nguoinhanthongbao'
     _description = 'Người nhận thông báo'
     _rec_name = 'nguoi_nhan_id'
 
@@ -237,6 +253,7 @@ class NguoiNhanThongBao(models.Model):
 class TinNhan(models.Model):
     _inherit = 'quanly.ui.permissions'
     _name = 'quanly.tinnhan'
+    _table = 'tinnhan'
     _description = 'Tin nhắn trao đổi tiến độ đề tài'
     _rec_name = 'noi_dung'
     _order = 'ngay_gui asc'

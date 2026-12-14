@@ -20,7 +20,7 @@
 
     <!-- Nhóm Ban Chủ nhiệm Khoa / Trợ lý Giáo vụ (Admin) -->
     <record id="group_datn_ban_chu_nhiem" model="res.groups">
-        <field name="name">Ban Chủ nhiệm Khoa / Giáo vụ</field>
+        <field name="name">Admin (Khoa / Bộ môn)</field>
         <field name="category_id" ref="module_category_quanly_datn"/>
         <field name="implied_ids" eval="[(4, ref('group_datn_giang_vien'))]"/>
         <field name="users" eval="[(4, ref('base.user_root')), (4, ref('base.user_admin'))]"/>
