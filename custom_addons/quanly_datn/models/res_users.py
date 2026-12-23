@@ -5,11 +5,13 @@ from odoo.exceptions import AccessError, ValidationError
 class ResUsers(models.Model):
     _inherit = 'res.users'
 
-    datn_initial_password = fields.Boolean(copy=False, groups='base.group_system')
     datn_role = fields.Selection([
-        ('bcn', 'Admin (Khoa / Bộ môn)'),
+        ('bcn', 'Admin'),
+        ('tbm', 'Trưởng bộ môn'),
+        ('ldk', 'Lãnh đạo khoa'),
         ('giang_vien', 'Giảng viên'),
         ('sinh_vien', 'Sinh viên'),
+        ('doanh_nghiep', 'Đại diện doanh nghiệp'),
     ], compute='_compute_datn_identity', store=True, string='Vai trò ĐATN')
     datn_email_key = fields.Char(compute='_compute_datn_identity', store=True, copy=False)
 
@@ -20,7 +22,8 @@ class ResUsers(models.Model):
     @api.depends('email', 'groups_id')
     def _compute_datn_identity(self):
         roles = [(role, self.env.ref('quanly_datn.group_datn_' + group, raise_if_not_found=False))
-                 for role, group in (('bcn', 'ban_chu_nhiem'), ('giang_vien', 'giang_vien'), ('sinh_vien', 'sinh_vien'))]
+                 for role, group in (('bcn', 'ban_chu_nhiem'), ('tbm', 'truong_bo_mon'),
+                                    ('ldk', 'lanh_dao_khoa'), ('giang_vien', 'giang_vien'), ('sinh_vien', 'sinh_vien'), ('doanh_nghiep', 'doanh_nghiep'))]
         for user in self:
             role = next((role for role, group in roles if group and group in user.groups_id), False)
             # Odoo's system account is technical, not a person in the ERD.
@@ -31,13 +34,17 @@ class ResUsers(models.Model):
     def _check_datn_identity(self):
         student_group = self.env.ref('quanly_datn.group_datn_sinh_vien', raise_if_not_found=False)
         lecturer_group = self.env.ref('quanly_datn.group_datn_giang_vien', raise_if_not_found=False)
+        guest_group = self.env.ref('quanly_datn.group_datn_doanh_nghiep', raise_if_not_found=False)
         manager_group = self.env.ref('quanly_datn.group_datn_ban_chu_nhiem', raise_if_not_found=False)
         for user in self.filtered(lambda u: u.id != SUPERUSER_ID):
             student = bool(student_group and student_group in user.groups_id)
             staff = bool((lecturer_group and lecturer_group in user.groups_id) or (manager_group and manager_group in user.groups_id))
+            guest = guest_group and guest_group in user.groups_id
+            if guest and (student or staff):
+                raise ValidationError(_('Khách mời doanh nghiệp phải dùng tài khoản riêng.'))
             if student and staff:
                 raise ValidationError(_('Tài khoản sinh viên không được đồng thời mang vai trò giảng viên hoặc Ban Chủ nhiệm Khoa.'))
-            if (student or staff) and not self.env.is_protected(user._fields['email'], user) and not (user.email or '').strip():
+            if (student or staff or guest) and not self.env.is_protected(user._fields['email'], user) and not (user.email or '').strip():
                 raise ValidationError(_('Tài khoản ĐATN phải có email liên hệ.'))
         self._datn_check_profile_links()
 
@@ -129,6 +136,7 @@ class ResUsers(models.Model):
             'quanly_datn.group_datn_ban_chu_nhiem',
             'quanly_datn.group_datn_giang_vien',
             'quanly_datn.group_datn_sinh_vien',
+            'quanly_datn.group_datn_doanh_nghiep',
         )
         if any(self.has_group(group) for group in groups):
             action = self.env.ref('quanly_datn.action_workspace')

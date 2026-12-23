@@ -8,7 +8,6 @@ def migrate(cr, version):
     env = api.Environment(cr, SUPERUSER_ID, {})
     year_now = fields.Date.context_today(env['quanly.dotdoan']).year
     for model_name, field_name, prefix, xmlid in (
-        ('quanly.dotdoan', 'ma_dot', 'DOT', 'seq_dotdoan'),
         ('quanly.detai', 'ma_de_tai', 'DT', 'seq_detai'),
         ('quanly.hoidong', 'ma_hoi_dong', 'HD', 'seq_hoidong'),
     ):

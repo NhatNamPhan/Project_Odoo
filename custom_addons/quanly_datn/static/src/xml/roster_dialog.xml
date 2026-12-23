@@ -1,47 +1,129 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <templates xml:space="preserve">
+    <t t-name="quanly_datn.TopicPicker">
+        <Dialog title="'Đăng ký đề tài'" size="'md'">
+            <div class="mb-3"><strong t-esc="props.batch"/><div class="text-muted" t-esc="props.course"/></div>
+            <fieldset t-att-disabled="state.busy">
+                <label class="form-label fw-bold" for="datn-guide">1. Giảng viên hướng dẫn</label>
+                <select id="datn-guide" class="form-select mb-3" t-on-change="changeTeacher" t-att-value="state.teacher">
+                    <option value="">Chọn giảng viên hướng dẫn</option>
+                    <option t-foreach="props.teachers" t-as="g" t-key="g.id" t-att-value="g.id"
+                            t-att-selected="g.id.toString() === state.teacher" t-att-disabled="!g.canPropose and !g.topics.length">
+                        <t t-esc="g.name"/> — <t t-esc="g.left ? 'Còn ' + g.left + ' suất' : (g.topics.length ? 'GVHD hiện tại' : 'Đã đủ hạn mức')"/>
+                    </option>
+                </select>
+                <label class="form-label fw-bold" for="datn-topic">2. Đề tài</label>
+                <select id="datn-topic" class="form-select mb-3" t-key="state.teacher" t-model="state.choice" t-att-disabled="!teacher">
+                    <option value="" t-esc="teacher ? 'Chọn đề tài' : 'Chọn giảng viên trước'"/>
+                    <t t-if="teacher">
+                        <option t-foreach="teacher.topics" t-as="p" t-key="p.id" t-att-value="p.id" t-esc="p.name"/>
+                        <option t-if="teacher.canPropose" value="new">＋ Sinh viên tự đề xuất đề tài</option>
+                    </t>
+                </select>
+                <div t-if="teacher and !teacher.topics.length" class="text-muted mb-3">Giảng viên chưa có đề tài trống. Bạn có thể gửi đề xuất riêng.</div>
+                <div t-if="topic" class="rounded border p-3 bg-light">
+                    <h5 t-esc="topic.name"/><div style="white-space:pre-wrap;overflow-wrap:anywhere" t-esc="topic.description"/>
+                    <p class="mb-0 mt-3 text-success">Đăng ký có hiệu lực ngay khi xác nhận.</p>
+                </div>
+                <div t-if="state.choice === 'new' and teacher">
+                    <label for="datn-title" class="form-label">Tên đề tài</label>
+                    <input id="datn-title" class="form-control mb-3" t-model="state.title" required="required"/>
+                    <label for="datn-description" class="form-label">Mô tả đề tài</label>
+                    <textarea id="datn-description" class="form-control mb-3" rows="4" placeholder="Mục tiêu, phạm vi và sản phẩm dự kiến" t-model="state.description" required="required"/>
+                    <div class="alert alert-info">Hệ thống giữ một suất của <strong t-esc="teacher.name"/> trong lúc chờ Trưởng bộ môn duyệt.</div>
+                </div>
+            </fieldset>
+            <p t-if="props.replacing" class="alert alert-warning mt-2">Xác nhận sẽ thay thế đề tài hiện tại.</p>
+            <p t-if="state.error" class="alert alert-danger mt-2" role="alert" t-esc="state.error"/>
+            <t t-set-slot="footer">
+                <button class="btn btn-primary" t-on-click="submit" t-att-disabled="state.busy || !valid"
+                    t-esc="state.choice === 'new' ? 'Gửi đề xuất' : 'Đăng ký đề tài'"/>
+                <button class="btn btn-secondary" t-on-click="props.close" t-att-disabled="state.busy">Đóng</button>
+            </t>
+        </Dialog>
+    </t>
+    <t t-name="quanly_datn.ExistingStudentsCourseDialog">
+        <Dialog title="'Thêm sinh viên có sẵn'" size="'md'">
+            <p class="fw-bold mb-1" t-esc="props.batchName"/>
+            <p>Chọn học phần, sau đó tích các sinh viên đã có hồ sơ và chưa tham gia đợt này.</p>
+            <div class="d-flex flex-column gap-2">
+                <button t-foreach="props.courses" t-as="course" t-key="course.code" type="button"
+                        class="btn btn-outline-primary d-flex align-items-center justify-content-between text-start p-3"
+                        t-on-click="() => this.choose(course)">
+                    <span><strong t-esc="course.label"/> · <t t-esc="course.code"/></span>
+                    <i class="fa fa-chevron-right" aria-hidden="true"/>
+                </button>
+            </div>
+            <t t-set-slot="footer">
+                <button type="button" class="btn btn-secondary" t-on-click="props.close">Hủy</button>
+            </t>
+        </Dialog>
+    </t>
     <t t-name="quanly_datn.ImportStudentsDialog">
-        <Dialog title="'Import sinh viên từ Excel'" size="'xl'">
+        <Dialog title="'Nhập sinh viên từ Excel'" size="'xl'">
             <p class="fw-bold" t-esc="props.batchName"/>
-            <p>Nhập tối đa 500 sinh viên (5 MB). Dùng mã lớp có trong danh mục. Email để trống sẽ được điền theo MSSV@sv.ute.udn.vn.</p>
             <div t-if="state.error" class="alert alert-danger" role="alert" t-esc="state.error"/>
             <div t-if="state.result" class="alert alert-success" role="status" t-esc="state.result.message"/>
             <div class="row g-3 mb-3" t-if="!state.result">
-                <div class="col-md-6">
+                <div class="col-md-4">
                     <label class="form-label" for="datn-roster-file">File Excel</label>
                     <input id="datn-roster-file" type="file" accept=".xlsx,.xls" class="form-control" t-on-change="chooseFile" t-att-disabled="state.busy"/>
+                    <div class="form-text">Tối đa 500 sinh viên, 5 MB.</div>
                 </div>
-                <div class="col-md-6">
+                <div class="col-md-4">
                     <label class="form-label" for="datn-roster-sheet">Tên sheet (tùy chọn)</label>
                     <input id="datn-roster-sheet" type="text" class="form-control" placeholder="Để trống để tự tìm" t-att-value="state.sheet" t-on-input="changeSheet" t-att-disabled="state.busy"/>
                 </div>
-                <div class="col-md-6">
+                <div class="col-md-4">
                     <label class="form-label" for="datn-roster-password">Mật khẩu ban đầu cho tài khoản mới</label>
-                    <input id="datn-roster-password" placeholder="Tối thiểu 8 ký tự" type="password" class="form-control" autocomplete="new-password" t-model="state.password" t-att-disabled="state.busy"/>
+                    <input id="datn-roster-password" placeholder="Nhập mật khẩu" type="password" maxlength="1024" class="form-control" autocomplete="new-password" t-model="state.password" t-att-disabled="state.busy"/>
+                    <div class="form-text">Tài khoản đã có giữ nguyên mật khẩu.</div>
                 </div>
-                <div class="col-md-6 align-self-end">
-                    <p class="text-muted mb-0">Đăng nhập bằng MSSV. Tài khoản đã có giữ nguyên mật khẩu. Nhập đủ ngày sinh và lớp sinh hoạt.</p>
-                </div>
+                <fieldset class="col-12" t-att-disabled="state.busy">
+                    <legend class="float-none fs-5 fw-bold mb-1">Cách xác định học phần</legend>
+                    <p class="mb-2">Nếu file thiếu mã học phần, chọn một hệ cho cả danh sách. Nếu có cả hai hệ, điền mã ở từng dòng hoặc tách thành hai file.</p>
+                    <div class="row g-2">
+                        <div class="col-md-4">
+                            <label t-attf-class="d-flex align-items-center gap-2 border rounded p-3 h-100 cursor-pointer {{ !state.course ? 'border-primary bg-light' : '' }}">
+                                <input class="form-check-input mt-0 flex-shrink-0" type="radio" name="datn-roster-course" value=""
+                                       t-att-checked="!state.course" t-on-change="changeCourse"/>
+                                <span><strong>Đọc mã từ Excel</strong><br/>Cột Mã học phần ở từng dòng</span>
+                            </label>
+                        </div>
+                        <div t-foreach="props.courses" t-as="course" t-key="course.code" class="col-md-4">
+                            <label t-attf-class="d-flex align-items-center gap-2 border rounded p-3 h-100 cursor-pointer {{ state.course === course.code ? 'border-primary bg-light' : '' }}">
+                                <input class="form-check-input mt-0 flex-shrink-0" type="radio" name="datn-roster-course" t-att-value="course.code"
+                                       t-att-checked="state.course === course.code" t-on-change="changeCourse"/>
+                                <span><strong t-esc="course.label"/><br/><t t-esc="course.code"/> cho cả danh sách</span>
+                            </label>
+                        </div>
+                    </div>
+                </fieldset>
+                <p class="text-muted mb-0">Nhập đủ MSSV, họ tên, ngày sinh và lớp sinh hoạt. Nếu bỏ trống email, hệ thống dùng MSSV@sv.ute.udn.vn.</p>
             </div>
             <div t-if="state.busy" class="alert alert-info" role="status"><i class="fa fa-spinner fa-spin me-2"/>Đang xử lý…</div>
-            <t t-if="state.preview">
+            <div t-if="state.preview and state.preview.metadata and state.preview.metadata.needs_course" class="alert alert-warning" role="alert">
+                <strong>Danh sách chưa có mã học phần.</strong>
+                Chọn Cử nhân hoặc Kỹ sư ở trên rồi kiểm tra lại. Nếu có cả hai hệ, hãy bổ sung cột Mã học phần hoặc tách file theo hệ.
+            </div>
+            <t t-elif="state.preview">
                 <p t-esc="state.preview.message"/>
                 <div class="d-flex flex-wrap gap-3 mb-3">
                     <span>Tổng: <strong t-esc="state.preview.rows.length"/></span>
                     <span>Tài khoản mới: <strong t-esc="state.preview.counts.moi"/></span>
                     <span>Dùng tài khoản đã có: <strong t-esc="state.preview.counts.co_san"/></span>
-                    <span>Đã có trong đợt: <strong t-esc="state.preview.counts.bo_qua"/></span>
+                    <span>Bỏ qua dòng trùng: <strong t-esc="state.preview.counts.bo_qua"/></span>
                     <span t-att-class="state.preview.counts.loi ? 'text-danger' : ''">Cần sửa: <strong t-esc="state.preview.counts.loi"/></span>
                 </div>
                 <div class="alert alert-warning" role="alert" t-if="state.preview.counts.loi">Danh sách còn lỗi. Sửa các dòng được đánh dấu trong file, tải lại và kiểm tra trước khi import.</div>
                 <div class="table-responsive" style="max-height: 45vh; overflow: auto;">
                     <table class="table table-sm table-hover align-middle">
-                        <thead class="sticky-top bg-white"><tr><th>Dòng</th><th>MSSV</th><th>Họ tên</th><th>Email</th><th>Ngày sinh</th><th>Lớp sinh hoạt</th><th>Xử lý</th><th>Chi tiết lỗi</th></tr></thead>
+                        <thead class="sticky-top bg-white"><tr><th>Dòng</th><th>MSSV</th><th>Họ tên</th><th>Email</th><th>Ngày sinh</th><th>Lớp sinh hoạt</th><th>Học phần</th><th>Xử lý</th><th>Chi tiết</th></tr></thead>
                         <tbody>
                             <tr t-foreach="state.preview.rows" t-as="row" t-key="row.dong_excel" t-att-class="row.ket_qua === 'loi' ? 'text-danger' : (row.ket_qua === 'bo_qua' ? 'text-muted' : '')">
                                 <td t-esc="row.dong_excel"/><td class="text-nowrap" t-esc="row.ma_sv"/>
                                 <td class="text-nowrap" t-esc="row.ho_ten"/><td t-esc="row.email"/>
-                                <td class="text-nowrap" t-esc="row.ngay_sinh"/><td t-esc="row.lop_excel"/>
+                                <td class="text-nowrap" t-esc="row.ngay_sinh"/><td t-esc="row.lop_excel"/><td t-esc="row.hoc_phan"/>
                                 <td class="text-nowrap" t-esc="statusLabel(row.ket_qua)"/><td style="min-width: 14rem" t-esc="row.ghi_chu"/>
                             </tr>
                         </tbody>
@@ -50,8 +132,8 @@
             </t>
             <t t-set-slot="footer">
                 <button t-if="!state.result" class="btn btn-primary" t-on-click="preview" t-att-disabled="state.busy || !state.file"><t t-if="state.preview">Kiểm tra lại</t><t t-else="">Kiểm tra dữ liệu</t></button>
-                <button t-if="state.preview &amp;&amp; !state.preview.counts.loi &amp;&amp; !state.result" class="btn btn-primary" t-on-click="confirm" t-att-disabled="state.busy || state.password.length &lt; 6">Xác nhận import</button>
-                <a t-if="!state.result" href="/quanly_datn/static/templates/danh_sach_sinh_vien.xlsx" download="danh_sach_sinh_vien.xlsx" class="btn btn-secondary">Tải file mẫu</a>
+                <button t-if="state.preview &amp;&amp; !state.preview.counts.loi &amp;&amp; !state.result" class="btn btn-primary" t-on-click="confirm" t-att-disabled="state.busy || (state.preview.counts.moi &amp;&amp; !state.password.trim())">Xác nhận import</button>
+                <a t-if="!state.result" href="/quanly_datn/static/templates/danh_sach_hoc_phan.xlsx" download="danh_sach_hoc_phan.xlsx" class="btn btn-secondary">Tải file mẫu</a>
                 <button class="btn btn-secondary" t-on-click="props.close" t-att-disabled="state.busy">Đóng</button>
             </t>
         </Dialog>

@@ -1,8 +1,71 @@
-# PostgreSQL cho module 18.0.4.1.0
+# PostgreSQL cho module 18.0.6.0.0
 
-Trong pgAdmin mở **datn_db → Schemas → erd → Tables**. Bản này gồm 21 bảng và 157 cột, thêm GIANGVIENDOTDOAN để quản lý hạn mức hướng dẫn riêng cho mỗi cặp giảng viên và đợt. Một tài khoản Admin có thể liên kết hồ sơ giảng viên. Vai trò trong hội đồng nằm ở HOIDONGGIANGVIEN.
+Trong pgAdmin mở **datn_db → Schemas → erd → Tables**. Chọn **Refresh** sau khi nâng cấp. Schema có 25 bảng, 170 cột, 25 khóa chính và 45 khóa ngoại. Một tài khoản Admin có thể liên kết hồ sơ giảng viên. Vai trò trong hội đồng nằm ở HOIDONGGIANGVIEN.
 
 Odoo ghi vào `public`. Trigger `datnerd` đồng bộ sang `erd` cùng giao dịch. Không nhập dữ liệu trực tiếp vào bảng đích. Tệp thực tế nằm trong filestore và ir.attachment. Báo cáo nhiều tệp có URL đại diện trong ERD, danh sách đầy đủ nằm tại Odoo. Thông tin xác thực không được sao chép.
+
+## Cách đọc khóa chính
+
+Mỗi cặp năm học và học kỳ có một đợt chung, ví dụ `2627-2`. Bảng `HOCPHAN` có hai mã cố định. `DANGKY.maHocPhan` tham chiếu `HOCPHAN.maHocPhan`, còn khóa chính của `DANGKY` là cặp `maDot`, `maSV`. Hạn mức của GVHD áp dụng cho cả đợt. Khi nâng cấp, hệ thống giữ học phần trên từng đăng ký cũ. Nếu có nhiều đợt cùng học kỳ, quá trình nâng cấp dừng để tránh gộp nhầm lịch và dữ liệu.
+
+Các bảng sau dùng mã nghiệp vụ làm khóa chính. Mã lưu dưới dạng chuỗi nên `00123451` vẫn có đủ hai số 0 đầu. Khi sửa mã ở nguồn, các khóa ngoại trong ERD cập nhật theo.
+
+| Bảng | Khóa chính |
+|---|---|
+| SINHVIEN | `maSV` |
+| GIANGVIEN | `maGV` |
+| CHUYENNGANH | `maChuyenNganh` |
+| LOPSINHHOAT | `maLop` |
+| NAMHOC | `nienKhoa` tạo từ `namBatDau` và `namKetThuc` |
+| DOTDOAN | `maDot` |
+| HOCPHAN | `maHocPhan` |
+| DETAI | `maDeTai` |
+| HOIDONG | `maHoiDong` |
+| DOANHNGHIEP | `maDN` |
+| PHIEUPHANBIEN | `maDeTai` của đề tài được phản biện |
+
+Năm bảng dùng khóa ghép để thể hiện quy tắc duy nhất.
+
+| Bảng | Các cột của khóa chính | Mỗi dòng tương ứng với |
+|---|---|---|
+| DANGKY | `maDot`, `maSV` | Một sinh viên trong một đợt |
+| GIANGVIENDOTDOAN | `maDot`, `maGV` | Một giảng viên và hạn mức trong đợt |
+| HOIDONGGIANGVIEN | `maHoiDong`, `idNguoiDung` | Một thành viên của hội đồng |
+| PHIEUCHAMDIEM | `maDeTai`, `maHoiDong`, `idNguoiDung` | Một phiếu của thành viên hội đồng cho một đề tài |
+| BAOCAO | `maDeTai`, `idDotBaoCao`, `phienBan` | Một lần nộp của đề tài tại một mốc |
+
+`DETAI` tham chiếu cả cặp `(maDot, maSV)` của `DANGKY` và đặt ràng buộc duy nhất trên cặp này. Một sinh viên có thể tham gia nhiều đợt, mỗi đợt nhận tối đa một đề tài. `maGVHuongDan` phân biệt người hướng dẫn với `maGVDeXuat` trong ngân hàng đề tài.
+
+`idNguoiDung` liên kết tài khoản với hồ sơ, kể cả khi đổi email. `idVaiTro` là mã vai trò dạng chữ. `idDotBaoCao` giữ liên kết với bài nộp khi đổi thứ tự mốc. Đề xuất trong ngân hàng chưa có mã đề tài chính thức. Tin nhắn, thông báo, ảnh và tệp cũng cần mã riêng. Bảng người nhận giữ khóa riêng vì liên kết đến tài khoản có thể tạm để trống khi gỡ vai trò.
+
+Mỗi thành viên hội đồng có đúng một trong hai mã `maGV` hoặc `maDN`. Mỗi người chấm một phiếu hội đồng cho mỗi đề tài. `DETAI.maGVPhanBien` lưu giảng viên nội bộ được phân công thêm phiếu phản biện. `HOIDONG.chenhLechPhanBien` lưu mức điều chỉnh hạn mức.
+
+Với kết quả mới, ba thành phần là điểm trung bình hội đồng, điểm GVHD và `diemGVPB`. Các đề tài đã khóa trước khi nâng cấp có `diemLichSu` bằng true và giữ nguyên `diemQuyen`.
+
+### Tra cứu sinh viên và đề tài theo đợt
+
+```sql
+SELECT dk."maDot", sv."maSV", u."hoTen", sv."maLop",
+       dt."maDeTai", dt."tenDeTai", dt."maGVHuongDan", gv."hoTen" AS "tenGVHD"
+FROM erd."DANGKY" dk
+JOIN erd."SINHVIEN" sv USING ("maSV")
+JOIN erd."NGUOIDUNG" u ON u."idNguoiDung" = sv."idNguoiDung"
+LEFT JOIN erd."DETAI" dt USING ("maDot", "maSV")
+LEFT JOIN erd."GIANGVIEN" g ON g."maGV" = dt."maGVHuongDan"
+LEFT JOIN erd."NGUOIDUNG" gv ON gv."idNguoiDung" = g."idNguoiDung"
+ORDER BY dk."maDot", sv."maSV";
+```
+
+## Quy ước dữ liệu trong ERD
+
+Tên bảng viết hoa liền, tên cột và mã vai trò dùng camelCase. Tên ràng buộc, chỉ mục, hàm đồng bộ và nhãn lựa chọn đều không dùng dấu gạch dưới. Các giá trị như `Tiến sĩ`, `Thạc sĩ`, `Chủ tịch Hội đồng` và `Xuất sắc` được lưu trực tiếp trong `erd`. Hai nhãn lịch sử `Chờ phản biện` và `Phản biện` chỉ có trên các hệ thống nâng cấp từ quy trình cũ.
+
+Tên tệp hiển thị trong ERD dùng dấu gạch ngang. Tham số trong liên kết tải tệp nội bộ dùng mã URL `%5F` cho dấu gạch dưới. Odoo giữ nguyên tệp gốc, mã kỹ thuật trong `public`, địa chỉ email, nội dung người dùng nhập và liên kết bên ngoài.
+
+```sql
+SELECT "maGV", "hocHamHocVi", "hanMucHuongDan"
+FROM erd."GIANGVIEN" ORDER BY "maGV";
+```
 
 ## Vai trò và tài khoản đồ án
 
@@ -20,53 +83,119 @@ ORDER BY u."hoTen";
 
 | Mã vai trò trong Odoo | Mã trong ERD | Tên trong ERD |
 |---|---|---|
-| `bcn` | `admin` | Quản trị viên |
-| `giang_vien` | `giang_vien` | Giảng viên |
-| `sinh_vien` | `sinh_vien` | Sinh viên |
+| `bcn` | `admin` | Admin |
+| `tbm` | `truongBoMon` | Trưởng bộ môn |
+| `ldk` | `lanhDaoKhoa` | Lãnh đạo khoa |
+| `giang_vien` | `giangVien` | Giảng viên |
+| `sinh_vien` | `sinhVien` | Sinh viên |
+| `doanh_nghiep` | `doanhNghiep` | Đại diện doanh nghiệp |
 
-Mỗi người có một dòng theo vai trò chính. Admin kiêm giảng viên có mã `admin` và liên kết với hồ sơ `GIANGVIEN` bằng `idNguoiDung`. Các nhóm quyền trong Odoo được giữ nguyên. Tài khoản nghiệp vụ bị khóa vẫn hiển thị với trạng thái `tam_khoa`.
+Mỗi người có một dòng theo vai trò chính. Admin kiêm giảng viên có mã `admin` và liên kết với hồ sơ `GIANGVIEN` bằng `idNguoiDung`. Phân quyền dựa trên các nhóm Odoo, cho phép giảng viên kiêm nhiệm. Tài khoản nghiệp vụ bị khóa vẫn hiển thị với trạng thái `Tạm khóa`.
 
 Tài khoản kỹ thuật và tài khoản chưa có vai trò đồ án chỉ nằm trong `public`. Khi gỡ vai trò cuối cùng, ERD vẫn lưu lịch sử tin nhắn, thông báo và báo cáo. Trường tham chiếu người gửi hoặc nhận được để trống trong ERD và đồng bộ lại khi tài khoản được cấp lại vai trò. Liên kết gốc vẫn nằm trong `public`.
 
 ## Quan hệ giữa các bảng
 
+Sơ đồ rút gọn hiển thị các khóa của nhóm đăng ký, hướng dẫn và chấm điểm. Nhãn trên mỗi đường nối là cột hoặc nhóm cột tham chiếu.
+
 ```mermaid
 erDiagram
+    SINHVIEN {
+        varchar maSV PK
+        varchar idNguoiDung FK,UK
+        varchar maLop FK
+        date ngaySinh
+    }
+    GIANGVIEN {
+        varchar maGV PK
+        varchar idNguoiDung FK,UK
+        varchar maChuyenNganh FK
+        varchar hocHamHocVi
+        int hanMucHuongDan
+    }
+    DANGKY {
+        varchar maDot PK,FK
+        varchar maSV PK,FK
+    }
+    GIANGVIENDOTDOAN {
+        varchar maDot PK,FK
+        varchar maGV PK,FK
+    }
+    DETAI {
+        varchar maDeTai PK
+        varchar maDot FK
+        varchar maSV FK
+        varchar maGVHuongDan FK
+        varchar maGVPhanBien FK
+        varchar maHoiDong FK
+        varchar idNganHangDeTai FK,UK
+    }
+    BAOCAO {
+        varchar maDeTai PK,FK
+        varchar idDotBaoCao PK,FK
+        int phienBan PK
+    }
+    DOANHNGHIEP {
+        varchar maDN PK
+        varchar idNguoiDung FK,UK
+    }
+    HOIDONGGIANGVIEN {
+        varchar maHoiDong PK,FK
+        varchar idNguoiDung PK,FK
+        varchar maGV FK
+        varchar maDN FK
+    }
+    PHIEUCHAMDIEM {
+        varchar maDeTai PK,FK
+        varchar maHoiDong PK,FK
+        varchar idNguoiDung PK,FK
+        varchar maGV FK
+    }
+    PHIEUPHANBIEN {
+        varchar maDeTai PK,FK
+    }
+    NGUOIDUNG ||--o| DOANHNGHIEP : idNguoiDung
+    NGUOIDUNG ||--o{ HOIDONGGIANGVIEN : idNguoiDung
+    DOANHNGHIEP |o--o{ HOIDONGGIANGVIEN : maDN
+    GIANGVIEN |o--o{ DETAI : maGVPhanBien
+    DETAI ||--o| PHIEUPHANBIEN : maDeTai
+    GIANGVIEN |o--o{ PHIEUCHAMDIEM : maGV
     VAITRO ||--o{ NGUOIDUNG : idVaiTro
     NGUOIDUNG ||--o| GIANGVIEN : idNguoiDung
-    CHUYENNGANH ||--o{ GIANGVIEN : idChuyenNganh
-    CHUYENNGANH ||--o{ LOPSINHHOAT : idChuyenNganh
+    CHUYENNGANH ||--o{ GIANGVIEN : maChuyenNganh
+    CHUYENNGANH ||--o{ LOPSINHHOAT : maChuyenNganh
     NGUOIDUNG ||--o| SINHVIEN : idNguoiDung
-    LOPSINHHOAT |o--o{ SINHVIEN : idLopSinhHoat
-    DOTDOAN ||--o{ DOTBAOCAO : idDotDoAn
-    SINHVIEN ||--o{ DANGKY : idSinhVien
-    DOTDOAN ||--o{ DANGKY : idDotDoAn
-    DOTDOAN ||--o{ NGANHANGDETAI : idDotDoAn
-    CHUYENNGANH ||--o{ NGANHANGDETAI : idChuyenNganh
-    GIANGVIEN |o--o{ NGANHANGDETAI : idGiangVienDeXuat
-    SINHVIEN |o--o{ NGANHANGDETAI : idSinhVienDeXuat
-    DOTDOAN ||--o{ HOIDONG : idDotDoAn
-    CHUYENNGANH ||--o{ HOIDONG : idChuyenNganh
-    DANGKY ||--o| DETAI : idDangKy
+    LOPSINHHOAT |o--o{ SINHVIEN : maLop
+    NAMHOC ||--o{ DOTDOAN : nienKhoa
+    DOTDOAN ||--o{ DOTBAOCAO : maDot
+    SINHVIEN ||--o{ DANGKY : maSV
+    DOTDOAN ||--o{ DANGKY : maDot
+    DOTDOAN ||--o{ NGANHANGDETAI : maDot
+    CHUYENNGANH ||--o{ NGANHANGDETAI : maChuyenNganh
+    GIANGVIEN |o--o{ NGANHANGDETAI : maGVDeXuat
+    SINHVIEN |o--o{ NGANHANGDETAI : maSVDeXuat
+    DOTDOAN ||--o{ HOIDONG : maDot
+    CHUYENNGANH ||--o{ HOIDONG : maChuyenNganh
+    DANGKY ||--o| DETAI : "maDot, maSV"
     NGANHANGDETAI ||--o| DETAI : idNganHangDeTai
-    GIANGVIEN ||--o{ DETAI : idGiangVienHuongDan
-    HOIDONG |o--o{ DETAI : idHoiDong
-    DETAI ||--o{ BAOCAO : idDeTai
+    GIANGVIEN ||--o{ DETAI : maGVHuongDan
+    HOIDONG |o--o{ DETAI : maHoiDong
+    DETAI ||--o{ BAOCAO : maDeTai
     DOTBAOCAO ||--o{ BAOCAO : idDotBaoCao
-    DETAI ||--o{ HINHANHDETAI : idDeTai
-    HOIDONG ||--o{ HOIDONGGIANGVIEN : idHoiDong
-    GIANGVIEN ||--o{ HOIDONGGIANGVIEN : idGiangVien
-    DETAI ||--o{ PHIEUCHAMDIEM : idDeTai
-    HOIDONGGIANGVIEN ||--o{ PHIEUCHAMDIEM : idHoiDongGiangVien
-    DETAI ||--o{ TINNHAN : idDeTai
+    DETAI ||--o{ HINHANHDETAI : maDeTai
+    HOIDONG ||--o{ HOIDONGGIANGVIEN : maHoiDong
+    GIANGVIEN |o--o{ HOIDONGGIANGVIEN : maGV
+    DETAI ||--o{ PHIEUCHAMDIEM : maDeTai
+    HOIDONGGIANGVIEN ||--o{ PHIEUCHAMDIEM : "maHoiDong, idNguoiDung"
+    DETAI ||--o{ TINNHAN : maDeTai
     NGUOIDUNG |o--o{ TINNHAN : idNguoiGui
     NGUOIDUNG |o--o{ THONGBAO : idNguoiGui
-    DOTDOAN |o--o{ THONGBAO : idDotDoAn
+    DOTDOAN |o--o{ THONGBAO : maDot
     THONGBAO ||--o{ TEPTHONGBAO : idThongBao
     THONGBAO ||--o{ NGUOINHANTHONGBAO : idThongBao
     NGUOIDUNG |o--o{ NGUOINHANTHONGBAO : idNguoiNhan
-    GIANGVIEN ||--o{ GIANGVIENDOTDOAN : idGiangVien
-    DOTDOAN ||--o{ GIANGVIENDOTDOAN : idDotDoAn
+    GIANGVIEN ||--o{ GIANGVIENDOTDOAN : maGV
+    DOTDOAN ||--o{ GIANGVIENDOTDOAN : maDot
     NGUOIDUNG |o--o{ BAOCAO : idNguoiNhan
 ```
 
@@ -85,7 +214,7 @@ SELECT "maDeTai","diemGVHD","diemHoiDongTB","diemQuyen","diemTongKet"
 FROM erd."DETAI" WHERE "daKhoaDiem";
 ```
 
-[SQL cài mới](../custom_addons/quanly_datn/sql/erd.sql) và [ánh xạ từng cột](../custom_addons/quanly_datn/erd.py) là tài liệu hiện hành. Khi nâng cấp từ 18.0.3.1.0, Odoo áp dụng [thay đổi nghiệp vụ](../custom_addons/quanly_datn/migrations/18.0.4.0.0/post-migrate.py) rồi [cập nhật vai trò](../custom_addons/quanly_datn/migrations/18.0.4.1.0/post-migrate.py). Khi nâng cấp từ 18.0.4.0.0, Odoo chỉ áp dụng bước cập nhật vai trò. Không chạy SQL tạo schema thủ công trong database Odoo. Trên database độc lập, dùng `database_schema_postgres.sql` với psql.
+[SQL cài mới](../custom_addons/quanly_datn/sql/erd.sql), [SQL phản biện](../custom_addons/quanly_datn/sql/review.sql) và [ánh xạ từng cột](../custom_addons/quanly_datn/erd.py) dùng cùng quy ước. Khi nâng cấp module, Odoo chạy các bước còn thiếu theo phiên bản. [Bước 18.0.4.2.0](../custom_addons/quanly_datn/migrations/18.0.4.2.0/post-migrate.py) đổi nhãn và cập nhật khóa vai trò. [Bước 18.0.4.4.0](../custom_addons/quanly_datn/migrations/18.0.4.4.0/post-migrate.py) chuyển khóa tại chỗ, cập nhật các ràng buộc và đồng bộ lại 20 bảng từ Odoo. Bước 18.0.4.5.0 tạo NAMHOC từ các năm học hiện có, giữ nguyên mã học phần cũ và đồng bộ 5 vai trò. Bước 18.0.6.0.0 thêm đại diện doanh nghiệp, phân công và phiếu phản biện. Không chạy SQL tạo schema thủ công trong database Odoo. Trên database độc lập, dùng `database_schema_postgres.sql` với psql.
 
 [Kiểm thử nghiệp vụ và ERD](../custom_addons/quanly_datn/data/check_school_flow.py) đối chiếu tên cột của các bảng đồng bộ, kiểm tra khóa ngoại và kết quả tính điểm trên database thử. PDF v11 mô tả cấu trúc cũ gồm 20 bảng.
 
@@ -152,6 +281,8 @@ Bảng dưới đây ánh xạ tên trong `erd` sang bảng mà ORM ghi trong `p
 | HOIDONG | `hoidong` |
 | HOIDONGGIANGVIEN | `hoidonggiangvien` |
 | PHIEUCHAMDIEM | `phieuchamdiem` |
+| PHIEUPHANBIEN | `phieuphanbien` |
+| DOANHNGHIEP | `doanhnghiep` |
 | THONGBAO | `thongbao` |
 | TEPTHONGBAO | `tepthongbao` |
 | NGUOINHANTHONGBAO | `nguoinhanthongbao` |
@@ -175,7 +306,7 @@ Các quan hệ chính là khóa ngoại PostgreSQL thực:
 
 ## Không tạo bảng hỗ trợ giao diện ngoài ERD
 
-Trong `public`, module có đúng 18 bảng nghiệp vụ nêu trên, không có model wizard hay bảng nối
+Trong `public`, module dùng các bảng nghiệp vụ nêu trên, không có model wizard hay bảng nối
 phụ cho các màn hình thao tác. Bản `18.0.2.0.0` đã tạo thêm 6 bảng không có
 trong ERD; bản `18.0.2.1.0` loại bỏ chúng bằng migration.
 
@@ -214,6 +345,6 @@ phục đồng bộ database, filestore và source đã sao lưu trước khi ch
 
 Trên database Odoo đang ở `18.0.3.0.0`, sao lưu trước khi nâng cấp bằng `-u quanly_datn`. Cài mới hoặc nâng cấp sẽ tự tạo schema. Nếu đã tồn tại một schema tên `erd`, quá trình tạo sẽ dừng để tránh ghi đè. Không chạy SQL độc lập trước khi cài module.
 
-Để dựng **riêng ERD** trên một database thử khác, mở [erd.sql](../custom_addons/quanly_datn/sql/erd.sql) trong pgAdmin và thực thi toàn bộ file. Với psql dùng `psql -d TEN_DATABASE_THU -f database/database_schema_postgres.sql` từ thư mục gốc. Bản này không cài Odoo và không có đồng bộ.
+Để dựng **riêng ERD** trên một database thử khác, chạy [erd.sql](../custom_addons/quanly_datn/sql/erd.sql) rồi [review.sql](../custom_addons/quanly_datn/sql/review.sql) trong cùng giao dịch bằng pgAdmin. Với psql dùng `psql -d TEN_DATABASE_THU -f database/database_schema_postgres.sql` từ thư mục gốc. Bản này không cài Odoo và không có đồng bộ.
 
 </details>

@@ -12,12 +12,80 @@
     .datn_panel_heading { padding: 20px 22px; display: flex; align-items: center; justify-content: space-between; gap: 12px; h2 { font-size: 17px; margin: 0; } span { color: #7b8292; font-size: 12px; } }
     .datn_task_table { margin: 0; th { background: #f8f9fc; color: #667086; font-size: 12px; font-weight: 600; } th, td { padding: 14px 18px; vertical-align: middle; } td { font-size: 13px; } .datn_task_name { min-width: 230px; font-weight: 550; } }
     .datn_status { display: inline-block; background: #f0edf7; color: #655181; border-radius: 6px; padding: 4px 8px; font-size: 12px; }
-    .datn_batch_grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
-    .datn_batch_card { padding: 22px; h2 { margin: 12px 0; font-size: 18px; line-height: 1.5; } }
+    .datn_batch_grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 18px;
+        .datn_empty, .datn_batch_pair { grid-column: 1 / -1; }
+    }
+    .datn_batch_card {
+        display: flex;
+        flex-direction: column;
+        h2 {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin: 0;
+            padding: 16px 20px;
+            font-size: 18px;
+            line-height: 1.4;
+            border-bottom: 1px solid #e2e9f0;
+            i { color: #106c70; font-size: 16px; }
+        }
+    }
+    .datn_courses {
+        flex: 1;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 1px;
+        background: #e2e9f0;
+    }
+    @media (min-width: 751px) {
+        .datn_batch_pair .datn_courses { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    .datn_course_link {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 5px;
+        min-width: 0;
+        text-align: left;
+        padding: 16px 20px;
+        border: 0;
+        background: white;
+        color: #193451;
+        &:hover { background: #f5fbfa; }
+        &:focus-visible { outline-offset: -3px; }
+        .datn_course_top, .datn_course_bottom, .datn_course_counts {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px 18px;
+        }
+        .datn_course_top, .datn_course_bottom { justify-content: space-between; }
+        .datn_course_top strong { font-size: 17px; }
+        .datn_course_info { color: #486079; font-size: 14px; }
+        .datn_course_counts {
+            padding: 8px 0;
+            font-weight: 500;
+            i { margin-right: 7px; color: #53748b; }
+        }
+        .datn_course_bottom {
+            margin-top: auto;
+            padding-top: 10px;
+            font-size: 13px;
+            color: #526781;
+            overflow-wrap: anywhere;
+        }
+        .datn_course_open { color: #086a6e; font-weight: 600; i { margin-left: 5px; } }
+        .datn_status[data-stage="ket_thuc"] { background: #eef1f5; color: #475c72; }
+        .datn_status[data-stage="dang_bao_ve"] { background: #fff1d6; color: #8d5103; }
+    }
     .datn_notice { width: 100%; padding: 18px 22px; background: white; border: 0; border-top: 1px solid #edf0f5; display: flex; align-items: center; justify-content: space-between; gap: 16px; text-align: left; strong, small { display: block; } small { margin-top: 6px; color: #7b8292; } &.unread { background: #faf8fe; border-left: 3px solid #8a72ac; } &:hover { background: #f6f3fb; } }
     .datn_empty { padding: 40px 24px; text-align: center; color: #7b8292; }
-    @media (max-width: 1000px) { .datn_stat_grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .datn_batch_grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-    @media (max-width: 600px) { .datn_workspace_wrap { padding: 16px; } .datn_workspace_header h1 { font-size: 23px; } .datn_batch_grid { grid-template-columns: 1fr; } .datn_tabs button { padding: 12px 8px; } .datn_panel_heading { align-items: flex-start; flex-direction: column; } }
+    @media (max-width: 1000px) { .datn_stat_grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 750px) { .datn_batch_grid { grid-template-columns: 1fr; } }
+    @media (max-width: 600px) { .datn_workspace_wrap { padding: 16px; } .datn_workspace_header h1 { font-size: 23px; } .datn_tabs button { padding: 12px 8px; } .datn_panel_heading { align-items: flex-start; flex-direction: column; } }
 }
 
 .o_datn_workspace {
@@ -62,5 +130,22 @@
             td:nth-child(2) { color:#5e7287; }
             button { width:100%; padding:8px; }
         }
+    }
+}
+.datn_review {
+    .o_field_selection select.o_input {
+        border: 1px solid #bdccd9;
+        border-radius: 6px;
+        padding: 7px 26px 7px 10px;
+        min-height: 36px;
+        background-color: #fff;
+        max-width: 14rem;
+        &:focus { outline: 2px solid #167770; outline-offset: 1px; }
+    }
+    .o_field_widget[name="diem_cham"] {
+        color: #106c70;
+        font-weight: 700;
+        font-size: 1.3rem;
+        font-variant-numeric: tabular-nums;
     }
 }

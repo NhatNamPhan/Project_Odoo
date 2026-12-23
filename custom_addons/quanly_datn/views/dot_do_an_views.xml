@@ -1,11 +1,36 @@
 <odoo>
+  <record id="view_guide_picker" model="ir.ui.view">
+    <field name="name">quanly.giangvien.pick</field>
+    <field name="model">quanly.giangvien</field>
+    <field name="priority">80</field>
+    <field name="arch" type="xml">
+      <list create="0" edit="0" delete="0" default_order="ho_ten,ma_gv">
+        <field name="ma_gv"/>
+        <field name="ho_ten"/>
+        <field name="chuyen_nganh_id"/>
+        <field name="hoc_ham_hoc_vi" optional="hide"/>
+        <field name="han_muc_huong_dan" string="Hạn mức ban đầu"/>
+      </list>
+    </field>
+  </record>
+  <record id="view_guide_search" model="ir.ui.view">
+    <field name="name">quanly.giangvien.search</field>
+    <field name="model">quanly.giangvien</field>
+    <field name="arch" type="xml">
+      <search>
+        <field name="ho_ten" string="Tên hoặc mã giảng viên" filter_domain="['|', ('ma_gv','ilike',self), ('ho_ten','ilike',self)]"/>
+        <field name="chuyen_nganh_id"/>
+      </search>
+    </field>
+  </record>
   <record id="view_dotdoan_tree" model="ir.ui.view">
     <field name="name">quanly.dotdoan.list</field>
     <field name="model">quanly.dotdoan</field>
     <field name="arch" type="xml">
       <list>
+        <field name="ma_dot" readonly="1"/>
         <field name="ten_dot"/>
-        <field name="ma_hoc_phan"/>
+        <field name="quota_summary" widget="datn_quota" string="Sinh viên · GVHD"/>
         <field name="ngay_bat_dau"/>
         <field name="han_dang_ky"/>
         <field name="ngay_bat_dau_bao_ve" optional="show"/>
@@ -20,73 +45,98 @@
     <field name="arch" type="xml">
       <form duplicate="0">
         <header>
-          <button name="action_grades" type="object" icon="fa-file-excel-o" string="Xuất bảng điểm" groups="quanly_datn.group_datn_ban_chu_nhiem" invisible="not id"/>
+          <button name="action_grades" type="object" icon="fa-file-excel-o" string="Xuất bảng điểm" groups="quanly_datn.group_datn_truong_bo_mon,quanly_datn.group_datn_lanh_dao_khoa,quanly_datn.group_datn_ban_chu_nhiem" invisible="not id"/>
           <button name="action_mo_dang_ky" string="Mở chọn đề tài" type="object" class="btn-primary" invisible="not id or not ui_manager or trang_thai!='chuan_bi'"/>
           <button name="action_allocate" string="Phân đề tài còn trống" type="object" invisible="not ui_manager or trang_thai!='dang_dang_ky' or selection_open" confirm="Phân ngẫu nhiên cho sinh viên chưa có đề tài, trừ các đề xuất đang chờ?"/>
           <button name="action_bat_dau_thuc_hien" string="Bắt đầu thực hiện" type="object" class="btn-primary" invisible="not ui_manager or trang_thai!='dang_dang_ky' or selection_open"/>
           <button name="action_bat_dau_bao_ve" string="Bắt đầu bảo vệ" type="object" class="btn-primary" invisible="not ui_manager or trang_thai!='dang_thuc_hien'"/>
           <button name="action_archive_phase" string="Chuyển sang lưu chiểu" type="object" class="btn-primary" invisible="not ui_manager or trang_thai!='dang_bao_ve'"/>
-          <button name="action_ket_thuc" string="Kết thúc đợt" confirm="Khóa dữ liệu đợt này?" type="object" class="btn-primary" invisible="not ui_manager or trang_thai!='luu_chieu'"/>
+          <button name="action_ket_thuc" groups="quanly_datn.group_datn_lanh_dao_khoa" string="Kết thúc đợt" confirm="Khóa dữ liệu đợt này?" type="object" class="btn-primary" invisible="trang_thai!='luu_chieu'"/>
           <field name="trang_thai" widget="statusbar" readonly="1"/>
         </header>
-        <sheet>
+        <sheet class="datn_batch">
           <field name="ui_manager" invisible="1"/>
           <field name="selection_open" invisible="1"/>
-          <div class="oe_title">
-            <field name="ma_dot" readonly="1"/>
+          <div class="datn_heading">
+            <span class="text-muted" invisible="id">Đợt đồ án mới</span>
+            <field name="ma_dot" class="text-muted" readonly="1" invisible="not id"/>
             <h1>
               <span invisible="ten_dot">Tạo đợt đồ án</span>
-              <field name="ten_dot" placeholder="Chọn năm học và học kỳ" readonly="1"/>
+              <field name="ten_dot" invisible="not ten_dot" readonly="1"/>
             </h1>
+            <div class="d-flex gap-2 flex-wrap mt-2">
+              <span class="datn_degree">5505141 · Cử nhân · 10 tín chỉ</span>
+              <span class="datn_degree">5505323 · Kỹ sư · 12 tín chỉ</span>
+            </div>
           </div>
-          <group>
-            <group string="Học phần">
-              <field name="nien_khoa" placeholder="2026 - 2027" readonly="not ui_manager"/>
-              <field name="hoc_ky" readonly="not ui_manager"/>
-              <field name="ma_hoc_phan" readonly="not ui_manager"/>
-              <field name="ngay_bat_dau" readonly="not ui_manager"/>
-            </group>
-            <group string="Thời hạn">
-              <field name="han_dang_ky" readonly="not ui_manager or trang_thai not in ('chuan_bi','dang_dang_ky')"/>
-              <field name="ngay_bat_dau_bao_ve" placeholder="Có thể cập nhật sau" readonly="not ui_manager"/>
-              <field name="ngay_ket_thuc_bao_ve" placeholder="Có thể cập nhật sau" readonly="not ui_manager"/>
-            </group>
-          </group>
-          <div class="alert alert-info" role="status" invisible="not ui_manager or trang_thai!='chuan_bi'">Lưu đợt để nhập danh sách Excel. Thêm GVHD và đặt hạn trước khi mở chọn đề tài.</div>
+          <div class="row g-3">
+            <div class="col-12 col-xl-6">
+              <div class="datn_panel h-100">
+                <h5><i class="fa fa-graduation-cap" aria-hidden="true"/>Thông tin đợt</h5>
+                <group>
+                  <field name="nam_hoc_id" placeholder="Chọn năm học" options="{'no_create': True, 'no_open': True}" readonly="id or not ui_manager"/>
+                  <field name="hoc_ky" readonly="id or not ui_manager"/>
+                  <field name="ngay_bat_dau" readonly="not ui_manager" placeholder="Chọn ngày bắt đầu"/>
+                </group>
+              </div>
+            </div>
+            <div class="col-12 col-xl-6">
+              <div class="datn_panel h-100">
+                <h5><i class="fa fa-calendar-o" aria-hidden="true"/>Lịch đăng ký và bảo vệ</h5>
+                <group>
+                  <field name="han_dang_ky" placeholder="Đặt trước khi mở đăng ký" readonly="not ui_manager or trang_thai not in ('chuan_bi','dang_dang_ky')"/>
+                  <field name="ngay_bat_dau_bao_ve" placeholder="Có thể cập nhật sau" readonly="not ui_manager"/>
+                  <field name="ngay_ket_thuc_bao_ve" placeholder="Có thể cập nhật sau" readonly="not ui_manager"/>
+                </group>
+              </div>
+            </div>
+          </div>
+          <div class="datn_hint" role="status" invisible="not ui_manager or trang_thai!='chuan_bi'">
+            <i class="fa fa-info-circle me-2" aria-hidden="true"/>
+            <span invisible="id">Chọn năm học và học kỳ để tạo tên đợt. Nếu thiếu năm học, liên hệ Admin.</span>
+            <span invisible="not id">Chọn giảng viên, nhập sinh viên từ Excel và đặt hạn trước khi mở đăng ký.</span>
+          </div>
           <div class="alert alert-warning" role="status" invisible="trang_thai!='dang_dang_ky' or selection_open">Đã hết hạn chọn. Hệ thống tự phân đề tài còn trống và giữ lại đề xuất đang chờ duyệt.</div>
           <notebook>
             <page string="Giảng viên hướng dẫn" groups="quanly_datn.group_datn_giang_vien">
+              <field name="quota_summary" widget="datn_quota" nolabel="1" readonly="1"/>
+              <div class="datn_picker" invisible="not ui_manager or trang_thai not in ('chuan_bi','dang_dang_ky')">
+                <button name="action_pick_guides" type="object" class="btn-primary" icon="fa-check-square-o" string="Chọn giảng viên"/>
+                <label for="quota_delta"/><field name="quota_delta" class="oe_inline" style="width:4rem" readonly="not ui_manager"/>
+                <button name="action_refresh_quota" type="object" string="Tính lại" icon="fa-refresh" invisible="not id"/>
+                <button name="action_apply_quota" type="object" string="Áp dụng hạn mức" class="btn-secondary" invisible="not id" confirm="Áp dụng khoảng đề xuất cho toàn bộ GVHD và gửi thông báo?"/>
+                <button name="action_remind_guides" type="object" string="Nhắc GVHD còn thiếu" icon="fa-bell-o" invisible="not id"/>
+              </div>
               <field name="guide_ids" readonly="not ui_manager or trang_thai not in ('chuan_bi','dang_dang_ky')">
-                <list editable="bottom" decoration-warning="con_lai==0">
-                  <control>
-                    <create string="Thêm giảng viên hướng dẫn"/>
-                  </control>
+                <list editable="bottom" create="0" decoration-warning="con_lai==0">
                   <field name="giang_vien_id" readonly="id" options="{'no_create': True}"/>
-                  <field name="han_muc" sum="Tổng"/>
+                  <field name="quota_min" readonly="1"/>
+                  <field name="han_muc" readonly="1"/>
+                  <field name="proposed" sum="Đề xuất" decoration-warning="proposed &lt; quota_min" decoration-success="proposed &gt;= quota_min"/>
                   <field name="da_nhan" sum="Đã nhận"/>
                   <field name="con_lai" sum="Còn lại"/>
                 </list>
               </field>
             </page>
-            <page string="Sinh viên" groups="quanly_datn.group_datn_ban_chu_nhiem">
-              <div class="d-flex gap-2 mb-3" invisible="not id or trang_thai not in ('chuan_bi','dang_dang_ky')">
+            <page string="Sinh viên" groups="quanly_datn.group_datn_truong_bo_mon">
+              <div class="d-flex flex-wrap gap-2 mb-3" invisible="not id or trang_thai not in ('chuan_bi','dang_dang_ky')">
                 <button name="action_import_sinh_vien" type="object" class="btn-primary" icon="fa-upload" string="Nhập từ Excel"/>
-                <button name="action_them_sinh_vien" type="object" string="Thêm hồ sơ có sẵn"/>
+                <button name="action_them_sinh_vien" type="object" icon="fa-user-plus" string="Thêm sinh viên có sẵn"/>
               </div>
-              <field name="dang_ky_ids" readonly="1">
-                <list create="0" delete="0" decoration-muted="trang_thai == 'tu_choi'">
-                  <field name="sinh_vien_id"/>
-                  <field name="dot_do_an_id" optional="show"/>
-                  <field name="trang_thai" column_invisible="1"/>
-                  <field name="trang_thai_giao_de_tai" string="Đăng ký" widget="badge" decoration-success="trang_thai_giao_de_tai=='da_giao'" decoration-warning="trang_thai_giao_de_tai=='cho_duyet_de_xuat'"/>
-                  <field name="de_tai_chon_id"/>
-                  <field name="gvhd_id"/>
-                  <field name="han_dang_ky" optional="hide"/>
-                </list>
-              </field>
+              <field name="roster_rows" widget="datn_students" readonly="1" nolabel="1"/>
             </page>
             <page string="Đề xuất">
-              <field name="ngan_hang_de_tai_ids" readonly="1"/>
+              <field name="ngan_hang_de_tai_ids" readonly="not ui_manager or trang_thai not in ('chuan_bi', 'dang_dang_ky')">
+                <list create="0" delete="0">
+                  <field name="ten_de_tai"/>
+                  <field name="loai_de_tai" string="Nguồn"/>
+                  <field name="sinh_vien_de_xuat_id" groups="quanly_datn.group_datn_giang_vien"/>
+                  <field name="gvhd_hien_thi_id"/>
+                  <field name="trang_thai" widget="badge" decoration-success="trang_thai in ('da_duyet','da_chon')" decoration-warning="trang_thai in ('cho_duyet','du_thao')"/>
+                  <field name="duoc_chon" column_invisible="1"/>
+                  <button name="action_chon_de_tai" type="object" string="Đăng ký" invisible="not duoc_chon" confirm="Xác nhận đăng ký và thay thế lựa chọn trước đó (nếu có)?" class="btn-primary"/>
+                </list>
+              </field>
             </page>
             <page string="Mốc báo cáo">
               <field name="dot_bao_cao_ids" readonly="1"/>
@@ -111,6 +161,7 @@
       <list create="0" delete="0" decoration-muted="trang_thai == 'tu_choi'">
         <field name="sinh_vien_id"/>
         <field name="dot_do_an_id" optional="show"/>
+        <field name="ma_hoc_phan"/>
         <field name="trang_thai" column_invisible="1"/>
         <field name="trang_thai_giao_de_tai" string="Đăng ký" widget="badge" decoration-success="trang_thai_giao_de_tai=='da_giao'" decoration-warning="trang_thai_giao_de_tai=='cho_duyet_de_xuat'"/>
         <field name="de_tai_chon_id"/>
@@ -119,16 +170,26 @@
       </list>
     </field>
   </record>
+  <record id="view_dangky_search" model="ir.ui.view">
+    <field name="name">quanly.dangky.search</field>
+    <field name="model">quanly.dangky</field>
+    <field name="arch" type="xml">
+      <search>
+        <field name="sinh_vien_id"/><field name="dot_do_an_id"/>
+        <filter name="bachelor" string="Cử nhân" domain="[('ma_hoc_phan','=','5505141')]"/>
+        <filter name="engineer" string="Kỹ sư" domain="[('ma_hoc_phan','=','5505323')]"/>
+      </search>
+    </field>
+  </record>
   <record id="view_dangky_form" model="ir.ui.view">
     <field name="name">quanly.dangky.form</field>
     <field name="model">quanly.dangky</field>
     <field name="arch" type="xml">
       <form create="0" delete="0">
         <header>
-          <button name="action_open_topic_bank" type="object" string="Xem đề tài còn trống" groups="quanly_datn.group_datn_sinh_vien" class="btn-primary" invisible="not selection_open or trang_thai_giao_de_tai=='cho_duyet_de_xuat'"/>
-          <button name="action_tu_de_xuat" type="object" string="Tự đề xuất" groups="quanly_datn.group_datn_sinh_vien" invisible="not selection_open or trang_thai_giao_de_tai not in ('chua_chon','can_chon_lai')"/>
+          <button name="action_open_topic_bank" type="object" string="Chọn GVHD và đề tài" groups="quanly_datn.group_datn_sinh_vien" class="btn-primary" invisible="not selection_open or trang_thai_giao_de_tai=='cho_duyet_de_xuat'"/>
           <button name="action_open_report_periods" type="object" string="Mở mốc báo cáo" groups="quanly_datn.group_datn_sinh_vien" invisible="not da_giao_de_tai"/>
-          <button name="action_huy_tham_gia" type="object" string="Hủy tham gia" confirm="Xóa đăng ký và dữ liệu của sinh viên trong đợt này?" groups="quanly_datn.group_datn_ban_chu_nhiem" invisible="giai_doan_dot=='ket_thuc'"/>
+          <button name="action_huy_tham_gia" type="object" string="Hủy tham gia" confirm="Xóa đăng ký và dữ liệu của sinh viên trong đợt này?" groups="quanly_datn.group_datn_truong_bo_mon" invisible="giai_doan_dot=='ket_thuc'"/>
         </header>
         <sheet>
           <field name="da_giao_de_tai" invisible="1"/>
@@ -140,6 +201,7 @@
           <group>
             <group>
               <field name="sinh_vien_id" readonly="1"/>
+              <field name="ma_hoc_phan" readonly="1"/>
               <field name="han_dang_ky"/>
               <field name="trang_thai_giao_de_tai" widget="badge"/>
             </group>
@@ -148,7 +210,8 @@
               <field name="gvhd_id" readonly="1"/>
             </group>
           </group>
-          <div class="alert alert-info" role="status" invisible="not selection_open">Chọn đề tài sẽ ghi nhận ngay GVHD. Bạn có thể đổi sang đề tài còn trống trước hạn.</div>
+          <div class="alert alert-info" role="status" invisible="not selection_open or trang_thai_giao_de_tai=='cho_duyet_de_xuat'">Chọn GVHD trước, sau đó chọn đề tài còn trống. Bạn có thể đổi đề tài trước hạn.</div>
+          <div class="alert alert-info" role="status" invisible="trang_thai_giao_de_tai!='cho_duyet_de_xuat'">Đã giữ một suất hướng dẫn. Mở tên đề tài để xem phản hồi hoặc gửi lại bản chỉnh sửa.</div>
           <field name="de_tai_ids" readonly="1" invisible="not da_giao_de_tai"/>
         </sheet>
       </form>
@@ -176,7 +239,7 @@
       <list>
         <field name="ten_de_tai"/>
         <field name="dot_do_an_id"/>
-        <field name="giang_vien_de_xuat_id" string="GVHD"/>
+        <field name="gvhd_hien_thi_id"/>
         <field name="sinh_vien_de_xuat_id" groups="quanly_datn.group_datn_giang_vien"/>
         <field name="trang_thai" widget="badge" decoration-success="trang_thai=='da_duyet'" decoration-warning="trang_thai in ('cho_duyet','du_thao')" decoration-muted="trang_thai=='da_chon'"/>
         <field name="duoc_chon" column_invisible="1"/>
@@ -191,11 +254,12 @@
       <form duplicate="0">
         <header>
           <button name="action_chon_de_tai" type="object" string="Đăng ký ngay" class="btn-primary" invisible="not duoc_chon" confirm="Đăng ký đề tài này và thay thế lựa chọn cũ (nếu có)?"/>
-          <button name="action_duyet" type="object" groups="quanly_datn.group_datn_ban_chu_nhiem" string="Duyệt đề xuất" class="btn-primary" invisible="not id or trang_thai!='cho_duyet'"/>
-          <button name="action_request_edit" type="object" groups="quanly_datn.group_datn_ban_chu_nhiem" string="Yêu cầu sửa" invisible="not id or trang_thai!='cho_duyet'"/>
-          <button name="action_tu_choi" type="object" groups="quanly_datn.group_datn_ban_chu_nhiem" string="Từ chối" invisible="not id or trang_thai not in ('du_thao','cho_duyet')"/>
+          <button name="action_duyet" type="object" groups="quanly_datn.group_datn_truong_bo_mon" string="Duyệt đề xuất" class="btn-primary" invisible="not id or trang_thai!='cho_duyet'"/>
+          <button name="action_request_edit" type="object" groups="quanly_datn.group_datn_truong_bo_mon" string="Yêu cầu sửa" invisible="not id or trang_thai!='cho_duyet'"/>
+          <button name="action_tu_choi" type="object" groups="quanly_datn.group_datn_truong_bo_mon" string="Từ chối" invisible="not id or trang_thai not in ('du_thao','cho_duyet')"/>
           <button name="action_resubmit" type="object" string="Gửi lại" invisible="trang_thai!='du_thao' or not sua_duoc"/>
-          <field name="trang_thai" widget="statusbar" readonly="1" statusbar_visible="cho_duyet,da_duyet,da_chon"/>
+          <field name="trang_thai" widget="statusbar" readonly="1" invisible="not id or loai_de_tai!='sv_de_xuat'" statusbar_visible="cho_duyet,da_chon"/>
+          <field name="trang_thai" widget="badge" readonly="1" invisible="not id or loai_de_tai!='gv_de_xuat'"/>
         </header>
         <sheet>
           <field name="duoc_chon" invisible="1"/>
@@ -203,21 +267,31 @@
           <field name="sua_duoc" invisible="1"/>
           <field name="loai_de_tai" invisible="1"/>
           <h1>
-            <field name="ten_de_tai" placeholder="Tên đề tài" readonly="id and not sua_duoc"/>
+            <field name="ten_de_tai" widget="datn_topic_title" placeholder="Nhập tên đề tài" readonly="id and not sua_duoc"/>
           </h1>
+          <p class="text-muted" invisible="id or loai_de_tai!='gv_de_xuat'">Khi lưu, đề tài vào ngân hàng ngay. Nhập từ 2 ký tự để tìm tên đề tài cũ của bạn.</p>
           <group>
             <field name="dot_do_an_id" options="{'no_create':True}" readonly="id" domain="[('trang_thai','in',['chuan_bi','dang_dang_ky'])]"/>
             <field name="giang_vien_de_xuat_id" readonly="1" invisible="loai_de_tai!='gv_de_xuat'"/>
             <field name="sinh_vien_de_xuat_id" readonly="1" invisible="loai_de_tai!='sv_de_xuat'"/>
-            <field name="wish_id" invisible="loai_de_tai!='sv_de_xuat'" readonly="id and not sua_duoc" domain="[('id','in',teacher_ids)]" options="{'no_create': True}"/>
+            <field name="wish_id" required="loai_de_tai=='sv_de_xuat'" invisible="loai_de_tai!='sv_de_xuat' or (id and not sua_duoc and not wish_id)" readonly="id" domain="[('id','in',teacher_ids)]" options="{'no_create': True}"/>
           </group>
           <group string="Mô tả đề tài">
             <field name="mo_ta" nolabel="1" required="1" placeholder="Mục tiêu và sản phẩm dự kiến…" readonly="id and not sua_duoc"/>
           </group>
-          <group invisible="not id">
-            <field name="guide_id" groups="quanly_datn.group_datn_ban_chu_nhiem" domain="[('id','in',teacher_ids)]" options="{'no_create':True}" invisible="loai_de_tai!='sv_de_xuat'" readonly="trang_thai!='cho_duyet'"/>
+          <group invisible="not id or loai_de_tai!='sv_de_xuat' or (trang_thai!='cho_duyet' and not guide_id)" string="Xét duyệt" groups="quanly_datn.group_datn_truong_bo_mon">
+            <field name="eligible_guide_ids" invisible="1"/>
+            <field name="guide_id" string="GVHD được phân công" placeholder="Chọn giảng viên hướng dẫn trước khi duyệt"
+                   domain="[('id','in',eligible_guide_ids)]" options="{'no_create':True, 'no_open':True}"
+                   readonly="trang_thai!='cho_duyet'"/>
+            <div class="alert alert-warning mb-0" role="alert" colspan="2"
+                 invisible="trang_thai!='cho_duyet' or eligible_guide_ids">
+              Chưa có GVHD phù hợp. Kiểm tra giảng viên đang hoạt động, chuyên ngành và hạn mức còn lại trong tab Giảng viên hướng dẫn.
+            </div>
+          </group>
+          <group invisible="not id or loai_de_tai!='sv_de_xuat' or (not ui_manager and not feedback)">
             <field name="ui_manager" invisible="1"/>
-            <field name="feedback" readonly="not ui_manager or trang_thai not in ('du_thao','cho_duyet')" invisible="not ui_manager and not feedback"/>
+            <field name="feedback" placeholder="Nhập lý do nếu yêu cầu sửa hoặc từ chối" readonly="not ui_manager or trang_thai not in ('du_thao','cho_duyet')"/>
           </group>
         </sheet>
       </form>
@@ -229,7 +303,7 @@
     <field name="view_mode">list,form</field>
   </record>
   <menuitem id="menu_dotdoan" name="Đợt làm đồ án" parent="menu_sub_dot_doan_root" action="action_dotdoan" sequence="10"/>
-  <menuitem id="menu_dangky" name="Sinh viên tham gia" parent="menu_sub_dot_doan_root" action="action_dangky" sequence="20" groups="quanly_datn.group_datn_ban_chu_nhiem"/>
+  <menuitem id="menu_dangky" name="Sinh viên tham gia" parent="menu_sub_dot_doan_root" action="action_dangky" sequence="20" groups="quanly_datn.group_datn_truong_bo_mon"/>
   <record id="action_ho_so_gv" model="ir.actions.act_window">
     <field name="name">Sinh viên tôi hướng dẫn</field>
     <field name="res_model">quanly.dangky</field>
@@ -239,5 +313,5 @@
   </record>
   <menuitem id="menu_ho_so_gv" name="Sinh viên tôi hướng dẫn" parent="menu_sub_dot_doan_root" action="action_ho_so_gv" sequence="21" groups="quanly_datn.group_datn_giang_vien"/>
   <menuitem id="menu_dangky_cua_toi" name="Đợt đồ án của tôi" parent="menu_sub_dot_doan_root" action="action_dangky_cua_toi" sequence="20" groups="quanly_datn.group_datn_sinh_vien"/>
-  <menuitem id="menu_nganhangdetai" name="Ngân hàng đề tài" parent="menu_sub_dot_doan_root" action="action_nganhangdetai" sequence="30"/>
+  <menuitem id="menu_nganhangdetai" groups="quanly_datn.group_datn_giang_vien,quanly_datn.group_datn_ban_chu_nhiem" name="Ngân hàng đề tài" parent="menu_sub_dot_doan_root" action="action_nganhangdetai" sequence="30"/>
 </odoo>

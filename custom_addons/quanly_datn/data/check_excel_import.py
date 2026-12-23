@@ -13,8 +13,11 @@ from odoo.addons.quanly_datn.services.excel_roster import read_roster
 assert env.cr.dbname.startswith('datn_v4_') and env.cr.dbname != 'datn_db'
 admin = env.ref('base.user_admin')
 Student = env['quanly.sinhvien'].with_user(admin)
-Enrollment = env['quanly.dangky'].with_user(admin)
-Batch = env['quanly.dotdoan'].with_user(admin)
+head = env['quanly.giangvien'].with_user(admin).create({'ma_gv':'GVTESTIMPORT', 'ho_ten':'Trưởng bộ môn'})
+head.action_toggle_head()
+env['quanly.namhoc'].with_user(admin).create({'nam_bat_dau':2026})
+Enrollment = env['quanly.dangky'].with_user(head.user_id)
+Batch = env['quanly.dotdoan'].with_user(head.user_id)
 major = env['quanly.chuyennganh'].create({'ma_chuyen_nganh': 'KTIMPORT', 'ten_chuyen_nganh': 'Kiểm tra import'})
 classroom = env['quanly.lopsinhhoat'].create({'ma_lop': '23KTPM', 'ten_lop': 'Kiểm tra lớp',
     'nien_khoa': '2023 - 2027', 'chuyen_nganh_id': major.id})
@@ -23,7 +26,7 @@ env['quanly.lopsinhhoat'].create({'ma_lop': '23KHMT', 'ten_lop': 'Kiểm tra l�
 teacher = env['quanly.giangvien'].with_user(admin).create({'ma_gv': 'KTGVIMPORT',
     'ho_ten': 'Giảng Viên Kiểm Tra', 'chuyen_nganh_id': major.id}).user_id
 existing = Student.create({'ma_sv': '0099999900050', 'ho_ten': 'Sinh Viên Hiện Có', 'lop_sinh_hoat_id': classroom.id})
-batch = Batch.create({'nien_khoa': '2026 - 2027', 'ngay_bat_dau': '2026-12-10', 'ma_hoc_phan': '1022133'})
+batch = Batch.create({'nien_khoa': '2026 - 2027', 'ngay_bat_dau': '2026-12-10'})
 headers = ['MSSV', 'Họ tên', 'Ngày tháng năm sinh', 'Lớp sinh hoạt', 'Email sinh viên']
 
 def excel(rows, header=None, formula=False):
@@ -33,6 +36,7 @@ def excel(rows, header=None, formula=False):
     sheet.write_row(0, 0, header or headers)
     for i, row in enumerate(rows, 1):
         values = [row[0], row[1], row[4] if len(row) > 4 else date(2004, 12, 10), row[3], row[2]]
+        values.extend(row[5:])
         for c, value in enumerate(values):
             if isinstance(value, date):
                 sheet.write_datetime(i, c, value, workbook.add_format({'num_format': 'dd/mm/yyyy'}))
@@ -60,34 +64,56 @@ new_b = ['0099999900002', 'Trần Nhập Danh Sách', '0099999900002@sv.ute.udn.
 old = [existing.ma_sv, existing.ho_ten, existing.email, existing.lop_sinh_hoat_id.ma_lop]
 before = counts()
 file = excel([new_a, new_b, old])
-preview = batch.preview_students(file, 'sinhvien.xlsx')
+missing = batch.preview_students(file, 'sinhvien.xlsx')
+assert missing['metadata']['needs_course'] and missing['counts']['loi'] == 3
+denied(UserError, lambda: batch.import_students(file, 'sinhvien.xlsx', '', missing['digest'], 'test'))
+with_course = headers + ['Mã học phần']
+blank = excel([new_a, new_a], header=with_course)
+assert batch.preview_students(blank, 'blank.xlsx')['metadata']['needs_course']
+engineers = batch.preview_students(blank, 'blank.xlsx', course='5505323')
+assert not engineers['metadata']['needs_course'] and engineers['counts']['bo_qua'] == 1
+assert engineers['counts']['moi'] == 1 and engineers['rows'][0]['ma_hoc_phan'] == '5505323'
+denied(UserError, lambda: batch.import_students(blank, 'blank.xlsx', '', engineers['digest'], 'test', '5505141'))
+denied(UserError, lambda: batch.preview_students(blank, 'blank.xlsx', course='1234567'))
+coded_a = new_a + [date(2004, 12, 10), '5505141']
+partial = excel([coded_a, new_b], header=with_course)
+assert batch.preview_students(partial, 'partial.xlsx')['counts']['loi'] == 1
+assert batch.preview_students(partial, 'partial.xlsx', course='5505141')['counts']['moi'] == 2
+conflict = batch.preview_students(partial, 'partial.xlsx', course='5505323')
+assert conflict['counts']['loi'] == 1 and conflict['rows'][0]['ma_hoc_phan'] == '5505141'
+denied(UserError, lambda: batch.import_students(partial, 'partial.xlsx', '', conflict['digest'], 'test', '5505323'))
+mixed = excel([coded_a, new_b + [date(2004, 12, 10), '5505323']], header=with_course)
+assert batch.preview_students(mixed, 'mixed.xlsx')['counts']['moi'] == 2
+assert batch.preview_students(mixed, 'mixed.xlsx', course='5505141')['counts']['loi'] == 1
+print('PASS: omitted, blank, partial and mixed courses, duplicate checks and conflict protection')
+preview = batch.preview_students(file, 'sinhvien.xlsx', course='5505141')
 assert preview['counts']['moi'] == 2 and preview['counts']['co_san'] == 1 and not preview['counts']['loi']
-assert counts() == before and batch.ngay_bat_dau == date(2026, 12, 10) and batch.ma_hoc_phan == '1022133'
+assert counts() == before and batch.ngay_bat_dau == date(2026, 12, 10)
 env.cr.execute('SELECT password FROM res_users WHERE id=%s', [existing.user_id.id])
 old_password = env.cr.fetchone()[0]
-Enrollment.create({'dot_do_an_id': batch.id, 'sinh_vien_id': existing.id})
-denied(UserError, lambda: batch.import_students(file, 'sinhvien.xlsx', '', preview['digest'], 'Excel123456'))
-preview = batch.preview_students(file, 'sinhvien.xlsx')
+Enrollment.create({'dot_do_an_id': batch.id, 'sinh_vien_id': existing.id, 'ma_hoc_phan': '5505141'})
+denied(UserError, lambda: batch.import_students(file, 'sinhvien.xlsx', '', preview['digest'], 'Excel123456','5505141'))
+preview = batch.preview_students(file, 'sinhvien.xlsx', course='5505141')
 assert preview['counts']['bo_qua'] == 1
-result = batch.import_students(file, 'sinhvien.xlsx', '', preview['digest'], 'Excel123456')
+result = batch.import_students(file, 'sinhvien.xlsx', '', preview['digest'], '123','5505141')
 assert result['created'] == 2 and result['added'] == 2 and len(batch.dang_ky_ids) == 3
-assert batch.ngay_bat_dau == date(2026, 12, 10) and batch.ma_hoc_phan == '1022133'
+assert batch.ngay_bat_dau == date(2026, 12, 10)
 for row in (new_a, new_b):
     student = Student.search([('ma_sv', '=', row[0])])
     assert student.user_id.login == row[0] and student.user_id.datn_role == 'sinh_vien'
     assert student.lop_sinh_hoat_id.ma_lop == row[3] and student.email == row[2]
-    assert student.ngay_sinh == date(2004, 12, 10) and student.user_id.sudo().datn_initial_password
+    assert student.ngay_sinh == date(2004, 12, 10) and student.user_id.active
 env.cr.execute('SELECT password FROM res_users WHERE id=%s', [existing.user_id.id])
 assert env.cr.fetchone()[0] == old_password
 done_counts = counts()
-repeat = batch.preview_students(file, 'sinhvien.xlsx')
+repeat = batch.preview_students(file, 'sinhvien.xlsx',course='5505141')
 assert repeat['counts']['bo_qua'] == 3 and not repeat['counts']['loi']
-assert batch.import_students(file, 'sinhvien.xlsx', '', repeat['digest'], 'Excel123456')['added'] == 0
+assert batch.import_students(file, 'sinhvien.xlsx', '', repeat['digest'], 'Excel123456','5505141')['added'] == 0
 assert counts() == done_counts
 print('PASS: preview writes nothing; stale preview rejected; creation, roles, leading zeros, existing password and repeated import')
 
 bad_cases = [
-    [new_a, new_a],
+    [new_a, [new_a[0],'Khác tên',*new_a[2:]]],
     [['0099999900007', 'Thiếu lớp', '', '']],
     [['0099999900008', 'Ngày sai', '', '23KTPM', '31/02/2004']],
     [['0099999900009', 'Sai ngày sinh', '', '23KTPM', '01/01/2999']],
@@ -99,29 +125,30 @@ bad_cases = [
 ]
 for rows in bad_cases:
     invalid_file = excel(rows)
-    invalid = batch.preview_students(invalid_file, 'sinhvien.xlsx')
+    invalid = batch.preview_students(invalid_file, 'sinhvien.xlsx',course='5505141')
     assert invalid['counts']['loi']
-    denied(UserError, lambda: batch.import_students(invalid_file, 'sinhvien.xlsx', '', invalid['digest'], 'Excel123456'))
+    denied(UserError, lambda: batch.import_students(invalid_file, 'sinhvien.xlsx', '', invalid['digest'], 'Excel123456','5505141'))
     assert counts() == done_counts
 formula = batch.preview_students(excel([new_a], formula=True), 'formula.xlsx')
 assert formula['counts']['loi'] and 'công thức' in formula['rows'][0]['ghi_chu']
 denied(UserError, lambda: batch.preview_students(excel([new_a], header=['MSSV', 'Họ tên', 'Email', 'Khác']), 'missing.xlsx'))
 denied(UserError, lambda: read_roster(b'not excel', 'sinhvien.xlsx'))
-denied(UserError, lambda: batch.import_students(file, 'sinhvien.xlsx', '', repeat['digest'], '123456'))
-denied(UserError, lambda: batch.import_students(file, 'sinhvien.xlsx', '', 'fake-digest', 'Excel123456'))
-denied(UserError, lambda: batch.import_students(file, 'sinhvien.xlsx', '', 'đ' * 64, 'Excel123456'))
+for invalid in ('p' * 1025,):
+    denied(UserError, lambda: batch.import_students(file, 'sinhvien.xlsx', '', repeat['digest'], invalid))
+denied(UserError, lambda: batch.import_students(file, 'sinhvien.xlsx', '', 'fake-digest', 'Excel123456','5505141'))
+denied(UserError, lambda: batch.import_students(file, 'sinhvien.xlsx', '', 'đ' * 64, 'Excel123456','5505141'))
 denied(UserError, lambda: batch.preview_students('not-base64', 'invalid.xlsx'))
 denied(UserError, lambda: batch.preview_students(file, None))
-for actor in (existing.user_id, teacher):
+for actor in (existing.user_id, teacher, admin):
     denied(AccessError, lambda: batch.with_user(actor).preview_students(file, 'sinhvien.xlsx'))
-    denied(AccessError, lambda: batch.with_user(actor).import_students(file, 'sinhvien.xlsx', '', repeat['digest'], 'Excel123456'))
-    denied(AccessError, lambda: batch.with_user(actor).add_students(existing.ids))
-rollback_batch = Batch.create({'nien_khoa': '2026 - 2027', 'ngay_bat_dau': '2026-12-10', 'ma_hoc_phan': '1022133'})
+    denied(AccessError, lambda: batch.with_user(actor).import_students(file, 'sinhvien.xlsx', '', repeat['digest'], 'Excel123456','5505141'))
+    denied(AccessError, lambda: batch.with_user(actor).add_students(existing.ids, '5505141'))
+rollback_batch = Batch.create({'hoc_ky':'2', 'nien_khoa': '2026 - 2027', 'ngay_bat_dau': '2026-12-10'})
 rollback_file = excel([['0099999900099', 'Kiểm Tra Hoàn Tác', '', '23KTPM']])
-rollback = rollback_batch.preview_students(rollback_file, 'rollback.xlsx')
+rollback = rollback_batch.preview_students(rollback_file, 'rollback.xlsx',course='5505141')
 with patch.object(type(Enrollment), 'create', side_effect=UserError('Simulated enrollment failure')):
-    denied(UserError, lambda: rollback_batch.import_students(rollback_file, 'rollback.xlsx', '', rollback['digest'], 'Excel123456'))
-assert rollback_batch.ngay_bat_dau == date(2026, 12, 10) and rollback_batch.ma_hoc_phan == '1022133'
+    denied(UserError, lambda: rollback_batch.import_students(rollback_file, 'rollback.xlsx', '', rollback['digest'], 'Excel123456','5505141'))
+assert rollback_batch.ngay_bat_dau == date(2026, 12, 10)
 assert not Student.search_count([('ma_sv', '=', '0099999900099')])
 assert not env['res.users'].sudo().search_count([('login', '=', '0099999900099')])
 assert counts() == done_counts

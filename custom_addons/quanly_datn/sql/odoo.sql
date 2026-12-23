@@ -16,11 +16,9 @@ ALTER TABLE erd."GIANGVIEN"
     ALTER COLUMN "hanMucHuongDan" DROP NOT NULL;
 
 ALTER TABLE erd."SINHVIEN"
-    ALTER COLUMN "idLopSinhHoat" DROP NOT NULL;
+    ALTER COLUMN "maLop" DROP NOT NULL;
 
 ALTER TABLE erd."DOTDOAN"
-    ALTER COLUMN "maHocPhan" DROP NOT NULL,
-    ALTER COLUMN "tenHocPhan" DROP NOT NULL,
     ALTER COLUMN "ngayBatDau" DROP NOT NULL,
     ALTER COLUMN "ngayBatDauBaoVe" DROP NOT NULL,
     ALTER COLUMN "ngayKetThucBaoVe" DROP NOT NULL;
@@ -46,5 +44,5 @@ ALTER TABLE erd."TEPTHONGBAO"
     ALTER COLUMN "urlTep" DROP NOT NULL;
 
 COMMENT ON COLUMN erd."NGUOIDUNG"."matKhau" IS 'Xác thực do Odoo quản lý. Không sao chép mật khẩu hoặc mã băm.';
-COMMENT ON COLUMN erd."SINHVIEN"."idLopSinhHoat" IS 'Có thể để trống khi danh sách học phần chưa có lớp.';
+COMMENT ON COLUMN erd."SINHVIEN"."maLop" IS 'Có thể để trống khi danh sách học phần chưa có lớp.';
 COMMENT ON COLUMN erd."DETAI"."diemTongKet" IS 'Kết quả chính thức đã khóa theo quy định của trường.';

@@ -1,4 +1,17 @@
 <odoo>
+  <record id="view_council_teacher_picker" model="ir.ui.view">
+    <field name="name">quanly.giangvien.council.picker</field>
+    <field name="model">quanly.giangvien</field>
+    <field name="priority">90</field>
+    <field name="arch" type="xml">
+      <list create="0" edit="0" delete="0" default_order="ho_ten,ma_gv">
+        <field name="ma_gv"/>
+        <field name="ho_ten"/>
+        <field name="hoc_ham_hoc_vi"/>
+        <field name="chuyen_nganh_id"/>
+      </list>
+    </field>
+  </record>
   <record id="view_hoidong_tree" model="ir.ui.view">
     <field name="name">quanly.hoidong.list</field>
     <field name="model">quanly.hoidong</field>
@@ -31,13 +44,16 @@
     <field name="arch" type="xml">
       <form string="Hội đồng bảo vệ">
         <header>
-          <button name="action_chon_de_tai" type="object" string="Chọn đề tài bảo vệ" groups="quanly_datn.group_datn_ban_chu_nhiem" invisible="not id or not ui_manager or trang_thai != 'du_thao'" class="btn-primary"/>
-          <button name="action_chot_lich" type="object" string="Chốt lịch" groups="quanly_datn.group_datn_ban_chu_nhiem" invisible="not ui_manager or (trang_thai != 'du_thao')" class="btn-primary"/>
-          <button name="action_bat_dau_cham" type="object" string="Bắt đầu chấm / Tạo phiếu" groups="quanly_datn.group_datn_ban_chu_nhiem" invisible="not ui_manager or (trang_thai != 'da_chot_lich')" class="btn-primary"/>
+          <button name="action_chon_de_tai" type="object" string="Chọn đề tài bảo vệ" groups="quanly_datn.group_datn_truong_bo_mon" invisible="not id or not ui_manager or trang_thai != 'du_thao'" class="btn-primary"/>
+          <button name="action_assign_reviewers" type="object" string="Phân công GVPB tự động" groups="quanly_datn.group_datn_truong_bo_mon"
+                  invisible="not id or not ui_manager or trang_thai!='du_thao' or not de_tai_ids"
+                  confirm="Chia đều các đề tài chưa có người phản biện và giữ các phân công đã lưu?"/>
+          <button name="action_chot_lich" type="object" string="Duyệt hội đồng và lịch" groups="quanly_datn.group_datn_lanh_dao_khoa" invisible="(trang_thai != 'du_thao')" class="btn-primary"/>
+          <button name="action_bat_dau_cham" type="object" string="Bắt đầu chấm / Tạo phiếu" groups="quanly_datn.group_datn_truong_bo_mon" invisible="not ui_manager or (trang_thai != 'da_chot_lich')" class="btn-primary"/>
           <field name="is_chair" invisible="1"/>
           <field name="chair_ready" invisible="1"/>
           <button name="action_chair_complete" type="object" class="btn-primary" string="Chốt kết quả hội đồng" invisible="not is_chair or chair_ready or trang_thai!='dang_cham'"/>
-          <button name="action_hoan_thanh" type="object" string="Công bố kết quả" groups="quanly_datn.group_datn_ban_chu_nhiem" invisible="not ui_manager or not chair_ready or (trang_thai != 'dang_cham')" confirm="Công bố kết quả cho sinh viên của hội đồng này?"/>
+          <button name="action_hoan_thanh" type="object" string="Công bố kết quả" groups="quanly_datn.group_datn_lanh_dao_khoa" invisible="not chair_ready or (trang_thai != 'dang_cham')" confirm="Công bố kết quả cho sinh viên của hội đồng này?"/>
           <field name="trang_thai" widget="statusbar" statusbar_visible="du_thao,da_chot_lich,dang_cham,hoan_thanh" readonly="1"/>
         </header>
         <sheet>
@@ -55,7 +71,7 @@
             <group string="Kế hoạch bảo vệ">
               <field name="thoi_gian_bao_ve" readonly="not ui_manager or trang_thai != 'du_thao'"/>
               <field name="ket_thuc" readonly="not ui_manager or trang_thai!='du_thao'"/>
-              <field name="dia_diem" readonly="not ui_manager or trang_thai != 'du_thao'"/>
+              <field name="dia_diem" string="Địa điểm" readonly="not ui_manager or trang_thai != 'du_thao'"/>
             </group>
             <group string="Đơn vị tổ chức">
               <field name="chuyen_nganh_id" readonly="not ui_manager or trang_thai != 'du_thao'"/>
@@ -63,28 +79,39 @@
             </group>
           </group>
           <notebook>
-            <page string="Thành viên Hội đồng">
-              <div class="alert alert-info" role="status">
-                                Hội đồng có 3 hoặc 5 người, gồm một Chủ tịch, một Thư ký và các Ủy viên. Tất cả thành viên cùng phản biện.</div>
-              <field name="thanh_vien_ids" readonly="not ui_manager or trang_thai != 'du_thao'">
-                <list editable="bottom">
+            <page string="Thành viên hội đồng">
+              <field name="thanh_vien_ids" widget="datn_council_members" class="w-100"
+                     readonly="not ui_manager or trang_thai != 'du_thao'">
+                <list>
                   <field name="giang_vien_id"/>
+                  <field name="doanh_nghiep_id"/>
+                  <field name="guest_invitation" groups="quanly_datn.group_datn_truong_bo_mon" column_invisible="True"/>
                   <field name="vai_tro"/>
+                  <field name="review_load"/>
+                  <field name="review_left"/>
                 </list>
               </field>
             </page>
-            <page string="Danh sách Đề tài phân vào Hội đồng này">
-              <p groups="quanly_datn.group_datn_ban_chu_nhiem">Bấm Chọn đề tài bảo vệ phía trên để đưa đề tài đã có vào hội đồng.</p>
-              <field name="de_tai_ids" readonly="1">
-                <list create="0" edit="0" delete="0">
-                  <field name="ma_de_tai"/>
-                  <field name="ten_de_tai"/>
-                  <field name="sinh_vien_id"/>
-                  <field name="giang_vien_huong_dan_id"/>
+            <page string="Đề tài và phản biện">
+              <field name="reviewer_ids" invisible="1"/>
+              <div class="alert alert-info d-flex flex-wrap align-items-center gap-3" invisible="trang_thai=='hoan_thanh'">
+                <label for="review_delta"/><field name="review_delta" class="oe_inline" style="width:4rem" readonly="not ui_manager or trang_thai!='du_thao'"/>
+                <span>Hạn mức mỗi GVPB <strong><field name="review_min" class="oe_inline"/> - <field name="review_max" class="oe_inline"/></strong></span>
+                <strong>Chưa phân công <field name="review_pending" class="oe_inline"/></strong>
+              </div>
+              <p groups="quanly_datn.group_datn_truong_bo_mon" invisible="trang_thai!='du_thao'">Chọn giảng viên ở từng dòng hoặc phân tự động. Lưu các thay đổi trước khi duyệt lịch.</p>
+              <field name="de_tai_ids" readonly="not ui_manager or trang_thai!='du_thao'">
+                <list create="0" editable="bottom" delete="0" open_form_view="1">
+                  <field name="ma_de_tai" readonly="1"/>
+                  <field name="ten_de_tai" readonly="1"/>
+                  <field name="sinh_vien_id" readonly="1"/>
+                  <field name="giang_vien_huong_dan_id" readonly="1"/>
+                  <field name="gvpb_id" placeholder="Chọn GVPB" domain="[('id','in',parent.reviewer_ids)]" options="{'no_create':True,'no_open':True}"/>
                   <field name="defense_slot"/>
-                  <field name="quyen_da_duyet"/>
-                  <field name="da_khoa_diem"/>
-                  <field name="trang_thai" widget="badge"/>
+                  <field name="diem_lich_su" column_invisible="True"/>
+                  <field name="pb_da_cham" string="Đã chấm PB" readonly="1" invisible="diem_lich_su" column_invisible="parent.trang_thai in ('du_thao','da_chot_lich')"/>
+                  <field name="da_khoa_diem" readonly="1"/>
+                  <field name="trang_thai" widget="badge" readonly="1"/>
                 </list>
               </field>
             </page>
@@ -105,7 +132,7 @@
     <field name="arch" type="xml">
       <list string="Phiếu chấm điểm hội đồng" create="0" delete="0">
         <field name="de_tai_id"/>
-        <field name="giang_vien_id"/>
+        <field name="hoi_dong_giang_vien_id" string="Thành viên chấm" readonly="1"/>
         <field name="vai_tro"/>
         <field name="diem_cham"/>
         <field name="canh_bao_chenh_lech_diem" widget="boolean"/>
@@ -128,7 +155,7 @@
             <group string="Thông tin chấm">
               <field name="de_tai_id" readonly="id != False"/>
               <field name="hoi_dong_giang_vien_id" readonly="id != False" domain="[('hoi_dong_id', '=', hoi_dong_id)]"/>
-              <field name="giang_vien_id"/>
+
               <field name="vai_tro"/>
             </group>
             <group string="Điểm đánh giá">

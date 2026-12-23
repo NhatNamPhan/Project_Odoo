@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 from odoo import models, fields, api, _
 from odoo.exceptions import AccessError, ValidationError, UserError
+from odoo.tools import email_normalize
 
 from .rubric import COUNCIL, criterion, score
 
@@ -65,11 +66,16 @@ class HoiDong(models.Model):
     ]
 
     def _check_manager(self):
-        if not self.env.user.has_group('quanly_datn.group_datn_ban_chu_nhiem'):
-            raise AccessError(_('Chỉ Ban chủ nhiệm khoa được điều hành hội đồng.'))
+        if not self.env.user.has_group('quanly_datn.group_datn_truong_bo_mon'):
+            raise AccessError(_('Chỉ Trưởng bộ môn được điều hành hội đồng.'))
+
+    def _check_faculty(self):
+        if not self.env.user.has_group('quanly_datn.group_datn_lanh_dao_khoa'):
+            raise AccessError(_('Chỉ Lãnh đạo khoa được duyệt lịch và công bố kết quả.'))
 
     def _eligible_topic_domain(self):
         self.ensure_one()
+        self._check_council_composition()
         return [
             ('dot_do_an_id', '=', self.dot_do_an_id.id),
             ('giang_vien_huong_dan_id.chuyen_nganh_id', '=', self.chuyen_nganh_id.id),
@@ -120,6 +126,10 @@ class HoiDong(models.Model):
         return {'added': len(topics), 'message': _('Đã thêm %s đề tài vào hội đồng.', len(topics))}
 
     def write(self, vals):
+        if vals.get('trang_thai') in ('da_chot_lich', 'hoan_thanh'):
+            self._check_faculty()
+        else:
+            self._check_manager()
         self.mapped('dot_do_an_id')._check_open()
         if 'chair_ready' in vals or ('trang_thai' in vals and len(vals) != 1):
             raise UserError(_('Dùng nút chuyển trạng thái của hội đồng.'))
@@ -162,6 +172,8 @@ class HoiDong(models.Model):
                     'Hội đồng bảo vệ phải có số lượng thành viên là số lẻ từ 3 đến 5 người (3 hoặc 5 thành viên). Hiện có %s thành viên.',
                     count,
                 ))
+            if len(members.filtered('doanh_nghiep_id')) > 1 or any(not m.user_id.active for m in members):
+                raise UserError(_('Kiểm tra tài khoản thành viên. Chỉ mời tối đa một đại diện doanh nghiệp.'))
             chairs = members.filtered(lambda m: m.vai_tro == 'chu_tich')
             secretaries = members.filtered(lambda m: m.vai_tro == 'thu_ky')
             if len(chairs) != 1 or len(secretaries) != 1:
@@ -185,7 +197,7 @@ class HoiDong(models.Model):
             raise UserError(_('GVHD không tham gia hội đồng chấm sinh viên mình hướng dẫn.'))
         for other in self.sudo().search([('id','!=',self.id),('trang_thai','!=','du_thao'),
                 ('thoi_gian_bao_ve','<',end),('ket_thuc','>',start)]):
-            if other.dia_diem.strip().casefold() == self.dia_diem.strip().casefold() or teachers & other.thanh_vien_ids.giang_vien_id:
+            if other.dia_diem.strip().casefold() == self.dia_diem.strip().casefold() or self.thanh_vien_ids.user_id & other.thanh_vien_ids.user_id:
                 raise UserError(_('Trùng phòng hoặc trùng lịch giảng viên với %s.', other.ten_hoi_dong))
         times = [t.defense_slot for t in self.de_tai_ids if t.defense_slot]
         if len(set(times)) != len(times) or any(not start <= at < end for at in times):
@@ -193,6 +205,7 @@ class HoiDong(models.Model):
 
     def _check_ready(self):
         self._check_council_composition()
+        self._validate_review(final=True)
         for rec in self:
             if not rec.de_tai_ids:
                 raise UserError(_('Hội đồng phải có ít nhất một đề tài bảo vệ.'))
@@ -217,7 +230,7 @@ class HoiDong(models.Model):
         return super().unlink()
 
     def action_chot_lich(self):
-        self._check_manager()
+        self._check_faculty()
         for rec in self:
             if rec.trang_thai != 'du_thao':
                 raise UserError(_('Hội đồng phải ở trạng thái dự thảo trước khi chốt lịch.'))
@@ -225,7 +238,7 @@ class HoiDong(models.Model):
         self.write({'trang_thai': 'da_chot_lich'})
         for c in self:
             for t in c.de_tai_ids:
-                users = t.sinh_vien_id.user_id | t.giang_vien_huong_dan_id.user_id | c.thanh_vien_ids.giang_vien_id.user_id
+                users = t.sinh_vien_id.user_id | t.giang_vien_huong_dan_id.user_id | c.thanh_vien_ids.user_id
                 time = fields.Datetime.context_timestamp(c.with_context(tz='Asia/Ho_Chi_Minh'), t.defense_slot or c.thoi_gian_bao_ve)
                 self.env['quanly.thongbao']._notify_users(users, c.ten_hoi_dong,
                     '%s · %s · %s' % (t.ten_de_tai,c.dia_diem,time.strftime('%d/%m/%Y %H:%M')))
@@ -238,7 +251,7 @@ class HoiDong(models.Model):
         self.write({'trang_thai': 'dang_cham'})
 
     def action_hoan_thanh(self):
-        self._check_manager()
+        self._check_faculty()
         self._check_council_composition()
         for rec in self:
             if rec.trang_thai != 'dang_cham' or not rec.de_tai_ids:
@@ -265,7 +278,18 @@ class HoiDongGiangVien(models.Model):
     _rec_name = 'display_name'
 
     hoi_dong_id = fields.Many2one('quanly.hoidong', string='Hội đồng', required=True, ondelete='cascade')
-    giang_vien_id = fields.Many2one('quanly.giangvien', string='Giảng viên', required=True)
+    giang_vien_id = fields.Many2one('quanly.giangvien', string='Giảng viên', ondelete='restrict')
+    doanh_nghiep_id = fields.Many2one('quanly.doanhnghiep', string='Đại diện doanh nghiệp', ondelete='restrict')
+    # Only carried by a new, unsaved membership. Never persist invitation credentials.
+    guest_invitation = fields.Json('Khách mời mới', store=False, copy=False,
+                                   groups='quanly_datn.group_datn_truong_bo_mon')
+    user_id = fields.Many2one('res.users', compute='_compute_member_user', string='Tài khoản thành viên')
+
+    @api.depends('giang_vien_id.user_id', 'doanh_nghiep_id.user_id')
+    def _compute_member_user(self):
+        for m in self:
+            m.user_id = m.giang_vien_id.user_id or m.doanh_nghiep_id.user_id
+
     vai_tro = fields.Selection([
         ('chu_tich', 'Chủ tịch Hội đồng'),
         ('thu_ky', 'Thư ký Hội đồng'),
@@ -279,10 +303,18 @@ class HoiDongGiangVien(models.Model):
         ('hd_gv_uniq', 'unique(hoi_dong_id, giang_vien_id)', 'Giảng viên đã có tên trong hội đồng này rồi!')
     ]
 
-    @api.constrains('hoi_dong_id', 'vai_tro')
+    @api.constrains('hoi_dong_id', 'vai_tro', 'giang_vien_id', 'doanh_nghiep_id')
     def _check_thanh_vien_hoi_dong(self):
+        for m in self:
+            if bool(m.giang_vien_id) == bool(m.doanh_nghiep_id):
+                raise ValidationError(_('Chọn một giảng viên hoặc một đại diện doanh nghiệp cho mỗi dòng.'))
+            if m.doanh_nghiep_id and (m.vai_tro != 'uy_vien' or not m.doanh_nghiep_id.active):
+                raise ValidationError(_('Khách mời doanh nghiệp chỉ được làm Ủy viên và phải có tài khoản hoạt động.'))
         for council in self.mapped('hoi_dong_id'):
             members = council.thanh_vien_ids
+            if len(members.filtered('doanh_nghiep_id')) > 1:
+                raise ValidationError(_('Tối đa một đại diện doanh nghiệp trong hội đồng.'))
+            council._validate_review()
             if len(members) > 5:
                 raise ValidationError(_('Mỗi hội đồng tối đa 5 thành viên theo quy định (số lẻ 3 hoặc 5 người).'))
             if len(members.filtered(lambda m: m.vai_tro == 'chu_tich')) > 1:
@@ -290,27 +322,62 @@ class HoiDongGiangVien(models.Model):
             if len(members.filtered(lambda m: m.vai_tro == 'thu_ky')) > 1:
                 raise ValidationError(_('Mỗi hội đồng chỉ được có 1 Thư ký Hội đồng.'))
 
-    @api.depends('giang_vien_id.ho_ten', 'vai_tro')
+    @api.depends('giang_vien_id.ho_ten', 'doanh_nghiep_id.display_name', 'vai_tro')
     def _compute_display_name(self):
         for rec in self:
-            rec.display_name = f"{rec.giang_vien_id.ho_ten or ''} ({dict(self._fields['vai_tro'].selection).get(rec.vai_tro, '')})"
+            rec.display_name = f"{rec.giang_vien_id.ho_ten or rec.doanh_nghiep_id.display_name or ''} ({dict(self._fields['vai_tro'].selection).get(rec.vai_tro, '')})"
 
     def _check_draft(self):
         self.mapped('hoi_dong_id.dot_do_an_id')._check_open()
         if any(rec.hoi_dong_id.trang_thai != 'du_thao' for rec in self):
             raise UserError(_('Chỉ được sửa thành viên khi hội đồng còn dự thảo.'))
 
+    @api.model
+    def _invite_enterprise(self, council, vals, invitation):
+        council.ensure_one()
+        council._check_manager()
+        council.check_access('write')
+        keys = {'ma_dn', 'ho_ten', 'don_vi', 'email', 'mat_khau'}
+        if (not isinstance(invitation, dict) or set(invitation) != keys
+                or any(not isinstance(v, str) or not v.strip() for v in invitation.values())):
+            raise ValidationError(_('Nhập đủ thông tin tài khoản đại diện doanh nghiệp.'))
+        if vals.get('giang_vien_id') or vals.get('doanh_nghiep_id') or vals.get('vai_tro', 'uy_vien') != 'uy_vien':
+            raise ValidationError(_('Đại diện doanh nghiệp chỉ được tham gia với vai trò Ủy viên.'))
+        if council.thanh_vien_ids.filtered('doanh_nghiep_id') or len(council.thanh_vien_ids) >= 5:
+            raise ValidationError(_('Hội đồng đã có đại diện doanh nghiệp hoặc đã đủ 5 thành viên.'))
+        # Limit the elevation to creating the dedicated guest account. No profile
+        # management rights are granted to department heads.
+        guests = self.env['quanly.doanhnghiep'].sudo().with_context({})
+        mail = email_normalize(invitation['email'])
+        if not mail:
+            raise ValidationError(_('Kiểm tra email của đại diện doanh nghiệp.'))
+        if guests.with_context(active_test=False).search_count([('user_id.datn_email_key', '=', mail.casefold())]):
+            raise ValidationError(_('Email này đã có tài khoản doanh nghiệp. Chọn người đã có hoặc liên hệ Admin.'))
+        values = {k: v.strip() if k != 'mat_khau' else v for k, v in invitation.items()}
+        return guests.create(values)
+
     @api.model_create_multi
     def create(self, vals_list):
+        self.check_access('create')
         for vals in vals_list:
             council = self.env['quanly.hoidong'].browse(vals.get('hoi_dong_id'))
+            council._lock_review()
             council.dot_do_an_id._check_open()
             if council.trang_thai != 'du_thao':
                 raise UserError(_('Chỉ được thêm thành viên vào hội đồng dự thảo.'))
+            invitation = vals.pop('guest_invitation', False)
+            if invitation:
+                guest = self._invite_enterprise(council, vals, invitation)
+                vals.update(doanh_nghiep_id=guest.id, vai_tro='uy_vien')
         return super().create(vals_list)
 
     def write(self, vals):
+        if 'guest_invitation' in vals:
+            raise UserError(_('Chỉ tạo khách mời khi thêm thành viên mới.'))
+        self.hoi_dong_id._lock_review()
         self._check_draft()
+        if 'hoi_dong_id' in vals and any(vals['hoi_dong_id']!=m.hoi_dong_id.id for m in self):
+            raise UserError(_('Không chuyển thành viên trực tiếp sang hội đồng khác.'))
         if vals.get('hoi_dong_id'):
             target = self.env['quanly.hoidong'].browse(vals['hoi_dong_id'])
             target.dot_do_an_id._check_open()
@@ -321,7 +388,10 @@ class HoiDongGiangVien(models.Model):
         return super().write(vals)
 
     def unlink(self):
+        self.hoi_dong_id._lock_review()
         self._check_draft()
+        if any(m.giang_vien_id and m.giang_vien_id in m.hoi_dong_id.de_tai_ids.gvpb_id for m in self):
+            raise UserError(_('Cần chuyển các đề tài phản biện sang người khác trước khi bỏ thành viên.'))
         if self.env['quanly.phieuchamdiem'].search_count([('hoi_dong_giang_vien_id', 'in', self.ids)]):
             raise UserError(_('Không thể xóa thành viên đã có phiếu chấm.'))
         return super().unlink()
@@ -380,10 +450,10 @@ class PhieuChamDiem(models.Model):
         ('detai_cbcham_uniq', 'unique(de_tai_id, hoi_dong_giang_vien_id)', 'Cán bộ này đã có phiếu chấm cho đề tài rồi!')
     ]
 
-    @api.depends('de_tai_id.ten_de_tai', 'giang_vien_id.ho_ten')
+    @api.depends('de_tai_id.ten_de_tai', 'hoi_dong_giang_vien_id.display_name')
     def _compute_display_name(self):
         for rec in self:
-            rec.display_name = f"Phiếu chấm: {rec.de_tai_id.ten_de_tai or ''} - {rec.giang_vien_id.ho_ten or ''}"
+            rec.display_name = f"Phiếu chấm: {rec.de_tai_id.ten_de_tai or ''} - {rec.hoi_dong_giang_vien_id.display_name or ''}"
 
     @api.constrains('de_tai_id', 'hoi_dong_giang_vien_id')
     def _check_hoi_dong(self):
@@ -404,7 +474,7 @@ class PhieuChamDiem(models.Model):
             super(PhieuChamDiem, confirmed).write({'trang_thai': 'chua_cham', 'ngay_cham': False})
 
     def _check_nguoi_cham(self, vals_list):
-        if self.env.user.has_group('quanly_datn.group_datn_ban_chu_nhiem'):
+        if self.env.user.has_group('quanly_datn.group_datn_truong_bo_mon'):
             return
         for vals in vals_list:
             member = self.env['quanly.hoidonggiangvien'].browse(vals.get('hoi_dong_giang_vien_id'))
@@ -429,7 +499,7 @@ class PhieuChamDiem(models.Model):
             if set(vals) - {'de_tai_id', 'hoi_dong_giang_vien_id'}:
                 raise UserError(_('Hội đồng tạo phiếu trống trước khi chấm.'))
             vals.update(trang_thai='chua_cham', diem_cham=0, **dict.fromkeys(COUNCIL, False))
-        records = super().create(vals_list)
+        records = super(PhieuChamDiem, self.with_context({})).create(vals_list).with_env(self.env)
         records.mapped('de_tai_id')._try_finish_defense()
         return records
 
@@ -440,7 +510,7 @@ class PhieuChamDiem(models.Model):
             raise UserError(_('Phiếu đã tạo không được đổi đề tài hoặc người chấm.'))
         if any(rec.hoi_dong_id.trang_thai != 'dang_cham' and not rec.de_tai_id.da_khoa_diem for rec in self):
             raise UserError(_('Chỉ được sửa phiếu khi hội đồng đang tiến hành chấm.'))
-        if any(rec.de_tai_id.trang_thai != 'cho_bao_ve' or rec.giang_vien_id.user_id != self.env.user for rec in self):
+        if any(rec.de_tai_id.trang_thai != 'cho_bao_ve' or rec.hoi_dong_giang_vien_id.user_id != self.env.user for rec in self):
             raise AccessError(_('Bạn chỉ được sửa phiếu chấm của chính mình.'))
         if set(vals) - set(COUNCIL) - {'nhan_xet', 'trang_thai'}:
             raise AccessError(_('Điểm hội đồng được tổng hợp từ các tiêu chí PL09.'))

@@ -9,7 +9,7 @@ from odoo.addons.web.controllers.home import Home
 
 WORKSPACE = 'quanly_datn.action_workspace'
 WORKSPACE_URL = '/odoo/quan-ly-do-an'
-PROJECT_ROLES = {'bcn', 'giang_vien', 'sinh_vien'}
+PROJECT_ROLES = {'bcn', 'tbm', 'ldk', 'giang_vien', 'sinh_vien', 'doanh_nghiep'}
 
 
 class DatnHome(Home):
@@ -21,8 +21,6 @@ class DatnHome(Home):
         if (response.status_code != 200 or not request.session.uid
                 or request.env.user.datn_role not in PROJECT_ROLES):
             return response
-        if request.env.user.sudo().datn_initial_password:
-            return request.redirect('/datn/first-login', code=303)
         ids = {int(value) for value in re.findall(
             r'(?:^|/)action-(\d+)(?=/|$)', kw.get('subpath', ''))}
         if s_action is not None and str(s_action).isdigit():
@@ -51,34 +49,39 @@ class DatnAction(Action):
 class DatnAccount(http.Controller):
 
     @http.route('/datn/first-login', type='http', auth='user', methods=['GET', 'POST'])
-    def first_login(self, **kw):
-        from odoo.exceptions import AccessDenied, UserError
-        user = request.env.user
-        if not user.sudo().datn_initial_password:
-            return request.redirect(WORKSPACE_URL)
-        error = ''
-        if request.httprequest.method == 'POST':
-            form = request.httprequest.form
-            old, new = form.get('current',''), form.get('new','').strip()
-            if len(new) < 8 or old.strip() == new or new != form.get('repeat'):
-                error = 'Nhập ít nhất 8 ký tự, khác mật khẩu ban đầu và khớp ô xác nhận.'
-            else:
-                try:
-                    user.change_password(old, new)
-                except (AccessDenied, UserError):
-                    error = 'Kiểm tra lại mật khẩu hiện tại và mật khẩu mới.'
-                else:
-                    user.sudo().write({'datn_initial_password':False})
-                    request.session.logout(keep_db=True)
-                    return request.redirect('/web/login', code=303)
-        return request.render('quanly_datn.first_login', {'error':error})
+    def legacy_login_redirect(self, **kw):
+        # Existing bookmarks and already-open forms should reach the workspace.
+        return request.redirect(WORKSPACE_URL, code=303)
+
+    @http.route('/datn/guest/report/<int:report_id>/<int:file_id>', type='http', auth='user', methods=['GET'])
+    def guest_report(self, report_id, file_id):
+        import base64
+        from odoo.http import content_disposition
+        workspace = request.env['quanly.workspace']
+        report = workspace._guest_reports(workspace._guest_members().hoi_dong_id.de_tai_ids).filtered(
+            lambda r: r.id == report_id)
+        if not report:
+            return request.not_found()
+        if file_id:
+            attachment = report.tep_ids.filtered(lambda a: a.id == file_id)
+            if not attachment:
+                return request.not_found()
+            name, data = attachment.name, attachment.datas
+        else:
+            name, data = report.ten_tep, report.file_bao_cao
+        if not data:
+            return request.not_found()
+        return request.make_response(base64.b64decode(data), headers=[
+            ('Content-Type', 'application/octet-stream'), ('Cache-Control', 'no-store'),
+            ('Content-Disposition', content_disposition(name or 'BaoCao.pdf'))])
 
     @http.route('/datn/grades/<int:batch_id>', type='http', auth='user', methods=['GET'])
     def grades(self, batch_id):
         from io import BytesIO
         from odoo.http import content_disposition
         import xlsxwriter
-        if not request.env.user.has_group('quanly_datn.group_datn_ban_chu_nhiem'):
+        if not any(request.env.user.has_group('quanly_datn.group_datn_' + role)
+                   for role in ('ban_chu_nhiem', 'truong_bo_mon', 'lanh_dao_khoa')):
             return request.not_found()
         batch = request.env['quanly.dotdoan'].browse(batch_id).exists()
         if not batch:
@@ -89,21 +92,25 @@ class DatnAccount(http.Controller):
             sheet = book.add_worksheet('Kết quả')
             title = book.add_format({'bold':True,'bg_color':'#164B62','font_color':'#FFFFFF','valign':'vcenter'})
             header = book.add_format({'bold':True,'bg_color':'#DAF2EB','font_color':'#125E5A'})
-            sheet.merge_range('A1:J1', batch.ten_dot+'   /   '+batch.ma_hoc_phan, title)
+            history = any(t.diem_lich_su for t in batch.dang_ky_ids.de_tai_ids)
+            sheet.merge_range('A1:N1' if history else 'A1:M1', batch.ten_dot+'   /   '+batch.ma_dot, title)
             sheet.set_row(0,30)
-            sheet.write_row(1,0,['MSSV','Họ tên','Đề tài','Hội đồng','GVHD','TB hội đồng','Điểm quyển','Tổng kết','Xếp loại','Trạng thái'],header)
+            sheet.write_row(1,0,['MSSV','Họ tên','Mã học phần','Hệ đào tạo','Đề tài','Hội đồng','Giảng viên phản biện','TB hội đồng','Điểm GVHD','Điểm GVPB','Tổng kết','Xếp loại','Trạng thái'] + (['Điểm quyển (lịch sử)'] if history else []),header)
             sheet.freeze_panes(2,2)
-            for i,width in enumerate([20,27,50,25,12,17,15,14,18,32]):
+            for i,width in enumerate([20,27,16,16,50,25,27,17,15,15,14,18,32,24]):
                 sheet.set_column(i,i,width)
+            from ..models.dot_do_an import PROGRAMS
             for i,row in enumerate(batch.dang_ky_ids,2):
                 t = row.de_tai_ids[:1]
                 locked = t.da_khoa_diem
-                sheet.write_row(i,0,[row.sinh_vien_id.ma_sv,row.sinh_vien_id.ho_ten,t.ten_de_tai or '',
-                    t.hoi_dong_id.ten_hoi_dong or '', t.diem_gvhd if t.diem_gvhd_da_nhap else None,
-                    t.diem_hoi_dong_tb if locked else None,t.diem_quyen if t.quyen_da_duyet else None,
+                sheet.write_row(i,0,[row.sinh_vien_id.ma_sv,row.sinh_vien_id.ho_ten,row.ma_hoc_phan,
+                    PROGRAMS[row.ma_hoc_phan][0], t.ten_de_tai or '',
+                    t.hoi_dong_id.ten_hoi_dong or '', t.gvpb_id.ho_ten or '', t.diem_hoi_dong_tb if locked else None,
+                    t.diem_gvhd if t.diem_gvhd_da_nhap else None,
+                    t.diem_phan_bien if t.pb_da_cham else None,
                     t.diem_tong_ket if locked else None,dict(t._fields['xep_loai'].selection).get(t.xep_loai,''),
-                    dict(t._fields['trang_thai'].selection).get(t.trang_thai,'Chưa có đề tài')])
-            sheet.autofilter(1,0,1+len(batch.dang_ky_ids),9)
+                    dict(t._fields['trang_thai'].selection).get(t.trang_thai,'Chưa có đề tài')] + ([t.diem_quyen if t.diem_lich_su and t.quyen_da_duyet else None] if history else []))
+            sheet.autofilter(1,0,1+len(batch.dang_ky_ids),13 if history else 12)
         return request.make_response(out.getvalue(),headers=[
             ('Content-Type','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'),
             ('Content-Disposition',content_disposition(batch.ma_dot+'.xlsx')),('Cache-Control','no-store')])

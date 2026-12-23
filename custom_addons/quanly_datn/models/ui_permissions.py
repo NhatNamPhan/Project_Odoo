@@ -25,6 +25,9 @@ class UiPermissions(models.AbstractModel):
     ) if name.split('.')[0] in model._fields])
     def _compute_ui_permissions(self):
         manager = self.env.user.has_group('quanly_datn.group_datn_ban_chu_nhiem')
+        if self._name in ('quanly.dotdoan', 'quanly.dangky', 'quanly.nganhangdetai',
+                           'quanly.dotbaocao', 'quanly.hoidong', 'quanly.detai'):
+            manager = self.env.user.has_group('quanly_datn.group_datn_truong_bo_mon')
         for rec in self:
             rec.ui_manager = manager
             rec.ui_owner = False

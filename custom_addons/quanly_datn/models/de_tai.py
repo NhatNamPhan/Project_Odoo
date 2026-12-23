@@ -49,7 +49,7 @@ class DeTai(models.Model):
     hoi_dong_id = fields.Many2one('quanly.hoidong', string='Hội đồng bảo vệ', ondelete='set null')
     chuyen_nganh_id = fields.Many2one(related='giang_vien_huong_dan_id.chuyen_nganh_id', string='Chuyên ngành')
 
-    diem_quyen = fields.Float('Điểm quyển', digits=(4, 2), groups=STAFF, copy=False)
+    diem_quyen = fields.Float('Điểm quyển (lịch sử)', readonly=True, digits=(4, 2), groups=STAFF, copy=False)
     quyen_da_nhap = fields.Boolean('Thư ký đã ghi điểm', copy=False)
     quyen_da_duyet = fields.Boolean('Chủ tịch đã xác nhận', copy=False)
     bien_ban = fields.Text('Biên bản và yêu cầu chỉnh sửa', copy=False)
@@ -65,30 +65,21 @@ class DeTai(models.Model):
             r.ui_secretary = bool(r.hoi_dong_id.thanh_vien_ids.filtered(
                 lambda m: m.vai_tro == 'thu_ky' and m.giang_vien_id.user_id == self.env.user))
 
-    def _check_book(self, role):
+    def _record_review(self, points):
         self.ensure_one()
-        self.check_access('write')
         self.env.cr.execute('UPDATE detai SET write_date=write_date WHERE id=%s', [self.id])
-        if self.trang_thai != 'cho_bao_ve' or self.council_state != 'dang_cham' or self.quyen_da_duyet or not role:
-            raise AccessError(_('Kiểm tra vai trò, thời gian chấm và trạng thái xác nhận điểm quyển.'))
-
-    def action_record_book(self):
-        self._check_book(self.ui_secretary)
-        super().write({'quyen_da_nhap':True})
-
-    def action_confirm_book(self):
-        self._check_book(self._is_hoi_dong_chu_tich())
-        if not self.quyen_da_nhap:
-            raise UserError(_('Thư ký cần ghi nhận điểm quyển trước.'))
-        super().write({'quyen_da_duyet':True})
+        self.invalidate_recordset()
+        if self.da_khoa_diem or self.pb_da_cham or self.trang_thai!='cho_bao_ve':
+            raise UserError(_('Đề tài không còn mở chấm phản biện.'))
+        super().write({'diem_phan_bien': points, 'pb_da_cham': True})
         self._try_finish_defense()
 
     def action_absent(self):
         self.ensure_one()
         self.check_access('write')
-        if (not self._is_bcn() or self.trang_thai != 'cho_bao_ve' or self.council_state != 'dang_cham'
-                or self.quyen_da_nhap or self.phieu_cham_diem_ids.filtered(lambda p:p.trang_thai == 'da_cham')):
-            raise UserError(_('Chỉ Admin ghi vắng trước khi có điểm hội đồng.'))
+        if (not self._is_department_head() or self.trang_thai != 'cho_bao_ve' or self.council_state != 'dang_cham'
+                or self.pb_da_cham or self.phieu_cham_diem_ids.filtered(lambda p:p.trang_thai == 'da_cham')):
+            raise UserError(_('Chỉ Trưởng bộ môn ghi vắng trước khi có điểm hội đồng.'))
         super().write({'trang_thai':'vang'})
 
     def action_review_archive(self):
@@ -112,8 +103,9 @@ class DeTai(models.Model):
             if topic.da_khoa_diem and topic.hoi_dong_id.trang_thai == 'hoan_thanh':
                 rec.can_archive = topic.diem_tong_ket >= 5
                 rec.ket_qua_cong_bo = _(
-                    'GVHD %(hd)s · Điểm quyển %(pb)s · TB hội đồng %(hdong)s · Tổng kết %(total)s · %(rank)s',
-                    hd=topic.diem_gvhd, pb=topic.diem_quyen if topic.quyen_da_duyet else '—',
+                    'TB hội đồng %(hdong)s · GVHD %(hd)s · %(label)s %(pb)s · Tổng kết %(total)s · %(rank)s',
+                    label=_('Điểm quyển (lịch sử)') if topic.diem_lich_su else _('GVPB'),
+                    hd=topic.diem_gvhd, pb=topic.diem_quyen if topic.diem_lich_su else topic.diem_phan_bien,
                     hdong=topic.diem_hoi_dong_tb, total=topic.diem_tong_ket, rank=labels[topic.xep_loai],
                 )
 
@@ -208,7 +200,7 @@ class DeTai(models.Model):
             key = normalize_topic_title(rec.ten_de_tai)
             if not key:
                 raise ValidationError(_('Tên đề tài tốt nghiệp không được để trống.'))
-            dup_topic = Topic.search([
+            dup_topic = Topic.search(rec.ngan_hang_de_tai_id._title_conflicts(official=True) + [
                 ('ten_de_tai_key', '=', key),
                 ('id', '!=', rec.id),
             ], limit=1)
@@ -219,7 +211,7 @@ class DeTai(models.Model):
                     code=dup_topic.ma_de_tai,
                     batch=dup_topic.dot_do_an_id.ten_dot,
                 ))
-            dup_bank = Bank.search([
+            dup_bank = Bank.search(rec.ngan_hang_de_tai_id._title_conflicts() + [
                 ('ten_de_tai_key', '=', key),
                 ('id', '!=', rec.ngan_hang_de_tai_id.id),
                 ('trang_thai', '!=', 'tu_choi'),
@@ -255,8 +247,8 @@ class DeTai(models.Model):
                 rec.chenh_lech_diem_hd = 0.0
                 rec.canh_bao_chenh_lech_diem = False
 
-    def _is_bcn(self):
-        return self.env.user.has_group('quanly_datn.group_datn_ban_chu_nhiem')
+    def _is_department_head(self):
+        return self.env.user.has_group('quanly_datn.group_datn_truong_bo_mon')
 
     def _current_sinh_vien(self):
         return self.env['quanly.sinhvien'].search([('user_id', '=', self.env.user.id)], limit=1)
@@ -301,6 +293,9 @@ class DeTai(models.Model):
         # The assignment above supplies the only accepted defaults. Context
         # defaults must not inject grades or a council into a new thesis.
         context = {k: v for k, v in self.env.context.items() if not k.startswith('default_')}
+        for vals in vals_list:
+            vals.update(gvpb_id=False, diem_lich_su=False, pb_da_cham=False, diem_phan_bien=0,
+                        quyen_da_nhap=False, quyen_da_duyet=False, diem_quyen=0)
         records = super(DeTai, self.with_context(context)).create(vals_list).with_env(self.env)
         records.mapped('ngan_hang_de_tai_id')._sync_selection_state()
         return records
@@ -321,8 +316,8 @@ class DeTai(models.Model):
         for rec in self:
             members = rec.hoi_dong_id.thanh_vien_ids
             graded = rec.sudo().phieu_cham_diem_ids.filtered(lambda p: p.trang_thai == 'da_cham').mapped('hoi_dong_giang_vien_id')
-            if not rec.quyen_da_duyet or not rec.diem_gvhd_da_nhap or not members or members - graded:
-                raise UserError(_('Cần điểm GVHD, điểm quyển đã xác nhận và đủ phiếu đã chấm của mọi thành viên.'))
+            if not (rec.pb_da_cham or rec.diem_lich_su) or not rec.diem_gvhd_da_nhap or not members or members - graded:
+                raise UserError(_('Cần điểm GVHD, điểm phản biện đã xác nhận và đủ phiếu đã chấm của mọi thành viên.'))
             if rec.canh_bao_chenh_lech_diem:
                 raise UserError(_(
                     'Chênh lệch điểm giữa các thành viên Hội đồng của đề tài %(topic)s là %(diff).2f điểm '
@@ -342,11 +337,11 @@ class DeTai(models.Model):
             'UPDATE detai SET write_date = NOW() WHERE id IN %s', [tuple(sorted(topics.ids))]
         )
         topics.invalidate_recordset([
-            'trang_thai', 'diem_gvhd_da_nhap', 'phieu_cham_diem_ids',
+            'trang_thai', 'diem_gvhd_da_nhap', 'pb_da_cham', 'phieu_cham_diem_ids',
             'chenh_lech_diem_hd', 'canh_bao_chenh_lech_diem',
         ])
         for rec in topics:
-            if rec.trang_thai != 'cho_bao_ve' or not rec.diem_gvhd_da_nhap or not rec.quyen_da_duyet:
+            if rec.trang_thai != 'cho_bao_ve' or not rec.diem_gvhd_da_nhap or not rec.pb_da_cham:
                 continue
             if rec.dot_do_an_id.trang_thai != 'dang_bao_ve' or rec.hoi_dong_id.trang_thai not in ('dang_cham', 'hoan_thanh'):
                 continue
@@ -388,7 +383,8 @@ class DeTai(models.Model):
 
     def write(self, vals):
         self.check_access('write')
-        if set(vals) & {'trang_thai', 'da_khoa_diem', 'gvhd_da_duyet', 'quyen_da_duyet', 'quyen_da_nhap', 'archive_ok',
+        if set(vals) & {'trang_thai', 'da_khoa_diem', 'gvhd_da_duyet', 'quyen_da_duyet', 'quyen_da_nhap', 'diem_quyen', 'archive_ok',
+                        'diem_phan_bien','pb_da_cham','phieu_pb_ids','diem_lich_su',
                         'diem_tong_ket', 'diem_hoi_dong_tb', 'xep_loai', 'chenh_lech_diem_hd',
                         'canh_bao_chenh_lech_diem', 'diem_gvhd_da_nhap', 'phieu_cham_diem_ids',
                         'dang_ky_id', 'ngan_hang_de_tai_id', 'ten_de_tai', 'giang_vien_huong_dan_id'}:
@@ -396,17 +392,17 @@ class DeTai(models.Model):
         self.mapped('dot_do_an_id')._check_open()
         if any(rec.trang_thai == 'da_luu_chieu' for rec in self):
             raise UserError(_('Đề tài đã lưu chiểu, không được thay đổi nội dung đã nộp.'))
-        if set(vals) & {'diem_quyen','bien_ban'}:
-            self._check_book(self.ui_secretary)
-            if set(vals) - {'diem_quyen','bien_ban'} or not 0 <= vals.get('diem_quyen',0) <= 10:
-                raise UserError(_('Chỉ nhập biên bản và điểm quyển từ 0 đến 10.'))
-            return super().write(dict(vals, quyen_da_nhap=False))
+        if 'bien_ban' in vals:
+            if set(vals) != {'bien_ban'} or any(not r.ui_secretary or r.council_state!='dang_cham'
+                    or r.hoi_dong_id.chair_ready or r.diem_lich_su for r in self):
+                raise AccessError(_('Chỉ Thư ký được ghi biên bản khi hội đồng đang chấm.'))
+            return super().write(vals)
         if 'archive_feedback' in vals:
             if set(vals) != {'archive_feedback'} or not self._is_gvhd() or any(r.trang_thai != 'da_bao_ve' for r in self):
                 raise AccessError(_('Chỉ GVHD được phản hồi bản lưu chiểu.'))
             return super().write(dict(vals, archive_ok=False))
-        if 'defense_slot' in vals and (not self._is_bcn() or any(r.council_state != 'du_thao' for r in self)):
-            raise UserError(_('Chỉ Admin xếp giờ trước khi chốt lịch.'))
+        if 'defense_slot' in vals and (not self._is_department_head() or any(r.council_state != 'du_thao' for r in self)):
+            raise UserError(_('Chỉ Trưởng bộ môn xếp giờ trước khi chốt lịch.'))
         if set(vals) & {'bao_cao_luu_chieu', 'ten_luu_chieu'}:
             if any(r.sinh_vien_id.user_id != self.env.user or r.trang_thai != 'da_bao_ve'
                    or r.sudo().diem_tong_ket < 5 or r.hoi_dong_id.trang_thai != 'hoan_thanh' for r in self):
@@ -416,14 +412,14 @@ class DeTai(models.Model):
         )):
             raise AccessError(_('Chỉ GVHD nhập điểm hướng dẫn khi chưa khóa.'))
         if 'hoi_dong_id' in vals:
-            if not self._is_bcn():
-                raise AccessError(_('Chỉ Admin xếp hội đồng.'))
+            if not self._is_department_head():
+                raise AccessError(_('Chỉ Trưởng bộ môn xếp hội đồng.'))
             if vals['hoi_dong_id'] and any(r.trang_thai != 'cho_bao_ve' or not r.gvhd_da_duyet for r in self):
                 raise UserError(_('Chỉ phân hội đồng khi GVHD đồng ý cho bảo vệ.'))
             new_council = self.env['quanly.hoidong'].browse(vals['hoi_dong_id'])
             if any(rec.hoi_dong_id and rec.hoi_dong_id.trang_thai != 'du_thao' for rec in self) or (new_council and new_council.trang_thai != 'du_thao'):
                 raise UserError(_('Chỉ được phân công đề tài vào hội đồng còn dự thảo.'))
-        if self._is_bcn() and not set(vals) & {'diem_gvhd', 'nhan_xet_tong_ket'}:
+        if self._is_department_head() and not set(vals) & {'diem_gvhd', 'nhan_xet_tong_ket'}:
             return super().write(vals)
 
         changed_fields = set(vals)
@@ -462,8 +458,8 @@ class DeTai(models.Model):
 
     def _check_can_withdraw(self):
         self.check_access('unlink')
-        if not self._is_bcn():
-            raise AccessError(_('Chỉ Ban Chủ nhiệm Khoa được hủy tham gia đồ án.'))
+        if not self.env.su and not self._is_department_head():
+            raise AccessError(_('Chỉ Trưởng bộ môn được hủy tham gia đồ án.'))
         if self:
             # Serialize withdrawal with grading, including an entered score of zero.
             self.env.cr.execute(
@@ -536,8 +532,8 @@ class DeTai(models.Model):
         super().write({'gvhd_da_duyet': False, 'trang_thai': 'khong_duoc_bao_ve'})
 
     def action_cho_lam_lai(self):
-        if not self._is_gvhd() and not self._is_bcn():
-            raise AccessError(_('Chỉ GVHD hoặc BCN được cho phép bổ sung báo cáo.'))
+        if not self._is_gvhd() and not self._is_department_head():
+            raise AccessError(_('Chỉ GVHD hoặc Trưởng bộ môn được cho phép bổ sung báo cáo.'))
         if any(rec.trang_thai != 'khong_duoc_bao_ve' for rec in self):
             raise UserError(_('Chỉ mở lại đề tài bị từ chối bảo vệ.'))
         if any(r.gvhd_da_duyet or r.dot_do_an_id.trang_thai != 'dang_thuc_hien' for r in self):
@@ -554,14 +550,14 @@ class DeTai(models.Model):
             rec.write({'diem_gvhd': rec.diem_gvhd})
 
     def action_luu_chieu(self):
-        if not self._is_bcn():
-            raise AccessError(_('Chỉ BCN xác nhận lưu chiểu.'))
+        if not self.env.user.has_group('quanly_datn.group_datn_ban_chu_nhiem'):
+            raise AccessError(_('Chỉ Admin xác nhận lưu chiểu.'))
         self._validate_transition('da_luu_chieu')
         super().write({'trang_thai': 'da_luu_chieu'})
 
     def action_mo_lai_cham_diem(self):
-        if not self._is_bcn() and not self._is_hoi_dong_chu_tich():
-            raise AccessError(_('Chỉ Ban Chủ nhiệm Khoa hoặc Chủ tịch Hội đồng được mở lại phiếu chấm để thống nhất điểm.'))
+        if not self._is_department_head() and not self._is_hoi_dong_chu_tich():
+            raise AccessError(_('Chỉ Trưởng bộ môn hoặc Chủ tịch Hội đồng được mở lại phiếu chấm để thống nhất điểm.'))
         self.mapped('dot_do_an_id')._check_open()
         for rec in self:
             if rec.da_khoa_diem or rec.trang_thai != 'cho_bao_ve' or rec.hoi_dong_id.trang_thai != 'dang_cham':
@@ -580,12 +576,14 @@ class DeTai(models.Model):
         }
 
     @api.depends(
-        'trang_thai', 'diem_gvhd', 'diem_gvhd_da_nhap', 'canh_bao_chenh_lech_diem', 'diem_quyen', 'quyen_da_duyet',
+        'trang_thai', 'diem_gvhd', 'diem_gvhd_da_nhap', 'canh_bao_chenh_lech_diem', 'diem_phan_bien', 'pb_da_cham',
         'phieu_cham_diem_ids.trang_thai', 'phieu_cham_diem_ids.diem_cham',
         'phieu_cham_diem_ids.hoi_dong_giang_vien_id', 'hoi_dong_id.thanh_vien_ids',
     )
     def _compute_diem_tong_ket(self):
         for rec in self:
+            if rec.diem_lich_su:
+                continue
             phieu = rec.phieu_cham_diem_ids.filtered(lambda p: p.trang_thai == 'da_cham')
             members = rec.hoi_dong_id.thanh_vien_ids
             graded = phieu.mapped('hoi_dong_giang_vien_id')
@@ -596,12 +594,9 @@ class DeTai(models.Model):
                 and not (members - graded)
                 and not rec.canh_bao_chenh_lech_diem
             )
-            if complete:
-                if not rec.quyen_da_duyet:
-                    # Preserve results published before the three-column grading scheme.
-                    continue
+            if complete and rec.pb_da_cham:
                 mean = sum(phieu.mapped('diem_cham')) / len(phieu)
-                total = float_round((rec.diem_gvhd + rec.diem_quyen + mean) / 3,
+                total = float_round((rec.diem_gvhd + rec.diem_phan_bien + mean) / 3,
                                     precision_digits=1, rounding_method='HALF-UP')
                 rec.diem_tong_ket = total
                 if total >= 9.0:

@@ -63,39 +63,48 @@ major = admin.call('quanly.chuyennganh', 'search', [[]], limit=1)[0]
 class_id = admin.call('quanly.lopsinhhoat', 'create', [{
     'ma_lop': 'HTTP22', 'ten_lop': 'HTTP22', 'nien_khoa': '2022', 'chuyen_nganh_id': major,
 }])
-batch = admin.call('quanly.dotdoan', 'create', [{
-    'nien_khoa': '2026 - 2027', 'hoc_ky': '1', 'ma_hoc_phan': '1022133',
+if not admin.call('quanly.namhoc', 'search_count', [[['nam_bat_dau','=',2026]]]):
+    admin.call('quanly.namhoc', 'create', [{'nam_bat_dau':2026}])
+head_id = admin.call('quanly.giangvien', 'create', [{
+    'ma_gv': 'HTTPHEAD', 'ho_ten': 'Trưởng bộ môn kiểm thử', 'email': 'head@example.test',
+    'mat_khau_ban_dau': 'Test-head-only',
+}])
+admin.call('quanly.giangvien', 'action_toggle_head', [[head_id]])
+head = Client('HTTPHEAD', 'Test-head-only')
+batch = head.call('quanly.dotdoan', 'create', [{
+    'nien_khoa': '2026 - 2027', 'hoc_ky': '1',
     'ngay_bat_dau': '2026-12-11', 'han_dang_ky': '2030-12-20 15:00:00',
 }])
 buffer = BytesIO()
 book = xlsxwriter.Workbook(buffer, {'in_memory': True})
 sheet = book.add_worksheet('Sinh viên')
-sheet.write_row(0, 0, ['Mã sinh viên', 'Họ tên', 'Ngày sinh', 'Lớp sinh hoạt', 'Email sinh viên'])
+sheet.write_row(0, 0, ['Mã sinh viên', 'Họ tên', 'Ngày sinh', 'Lớp sinh hoạt', 'Email sinh viên', 'Mã học phần'])
 codes = ['0099999900301', '0099999900302']
 for row, code in enumerate(codes, 1):
     sheet.write_row(row, 0, [code, 'Sinh Viên Kiểm Tra %s' % row,
-        '11/12/2004', 'HTTP22', code + '@sv.ute.udn.vn'])
+        '11/12/2004', 'HTTP22', code + '@sv.ute.udn.vn', '5505141' if row == 1 else '5505323'])
 book.close()
 file = base64.b64encode(buffer.getvalue()).decode()
-action = admin.call('quanly.dotdoan', 'action_import_sinh_vien', [[batch]])
+action = head.call('quanly.dotdoan', 'action_import_sinh_vien', [[batch]])
 assert action['tag'] == 'quanly_datn.import_students' and action['params']['batchId'] == batch
-preview = admin.call('quanly.dotdoan', 'preview_students', [[batch], file, 'kiemtra.xlsx', ''])
+preview = head.call('quanly.dotdoan', 'preview_students', [[batch], file, 'kiemtra.xlsx', ''])
 assert preview['counts']['moi'] == 2 and preview['counts']['loi'] == 0, preview
 assert not admin.call('quanly.sinhvien', 'search_count', [[]]), 'Preview must not create accounts'
-result = admin.call('quanly.dotdoan', 'import_students', [[batch], file, 'kiemtra.xlsx', '', preview['digest'], 'Example-123456'])
+result = head.call('quanly.dotdoan', 'import_students', [[batch], file, 'kiemtra.xlsx', '', preview['digest'], 'Example-123456'])
 assert result['created'] == result['added'] == 2
-state = admin.call('quanly.dotdoan', 'read', [[batch]],
-    fields=['ten_dot', 'ma_hoc_phan', 'ngay_bat_dau'])[0]
+state = head.call('quanly.dotdoan', 'read', [[batch]],
+    fields=['ten_dot', 'ngay_bat_dau'])[0]
 assert state['ten_dot'] == 'ĐATN HK1 2026 - 2027'
-assert state['ma_hoc_phan'] == '1022133' and state['ngay_bat_dau'] == '2026-12-11'
-duplicate = admin.call('quanly.dotdoan', 'preview_students', [[batch], file, 'kiemtra.xlsx', ''])
+assert state['ngay_bat_dau'] == '2026-12-11'
+duplicate = head.call('quanly.dotdoan', 'preview_students', [[batch], file, 'kiemtra.xlsx', ''])
 assert duplicate['counts']['bo_qua'] == 2 and duplicate['counts']['moi'] == duplicate['counts']['loi'] == 0
-admin.call('quanly.dotdoan', 'import_students', [[batch], file, 'kiemtra.xlsx', '', duplicate['digest'], 'Example-123456'])
+head.call('quanly.dotdoan', 'import_students', [[batch], file, 'kiemtra.xlsx', '', duplicate['digest'], 'Example-123456'])
 assert admin.call('quanly.sinhvien', 'search_count', [[]]) == 2
 for code in codes:
     student = Client(code, 'Example-123456')
     assert student.call('quanly.workspace', 'get_overview', [])['role'] == 'sinh_vien'
-    roster = student.call('quanly.dangky', 'search_read', [[]], fields=['dot_do_an_id', 'sinh_vien_id'])
+    roster = student.call('quanly.dangky', 'search_read', [[]], fields=['dot_do_an_id', 'sinh_vien_id', 'ma_hoc_phan'])
+    assert roster[0]['ma_hoc_phan'] == ('5505141' if code == codes[0] else '5505323')
     assert len(roster) == 1 and roster[0]['dot_do_an_id'][0] == batch
     own = student.call('quanly.sinhvien', 'search_read', [[]], fields=['ma_sv', 'lop_sinh_hoat_id'])
     assert len(own) == 1 and own[0]['ma_sv'] == code and own[0]['lop_sinh_hoat_id'][0] == class_id
@@ -110,15 +119,13 @@ teacher = admin.call('quanly.giangvien', 'create', [{
 }])
 assert not admin.call('quanly.giangvien', 'read', [[teacher]], fields=['mat_khau_ban_dau'])[0]['mat_khau_ban_dau']
 lecturer = Client('HTTPGV01', 'Test-login-only-7381')
-admin.call('quanly.giangviendotdoan', 'create', [{
-    'giang_vien_id': teacher, 'dot_do_an_id': batch, 'han_muc': 2,
-}])
+assert head.call('quanly.dotdoan', 'add_guides', [[batch], [teacher]])['added'] == 1
 assert lecturer.call('quanly.workspace', 'get_overview', [])['role'] == 'giang_vien'
 topic = lecturer.call('quanly.nganhangdetai', 'create', [{
     'dot_do_an_id': batch, 'ten_de_tai': 'Đề tài kiểm thử HTTP', 'mo_ta': 'Kiểm thử đăng ký',
 }])
-admin.call('quanly.nganhangdetai', 'action_duyet', [[topic]])
-admin.call('quanly.dotdoan', 'action_mo_dang_ky', [[batch]])
+head.call('quanly.nganhangdetai', 'action_duyet', [[topic]])
+head.call('quanly.dotdoan', 'action_mo_dang_ky', [[batch]])
 student.call('quanly.nganhangdetai', 'action_chon_de_tai', [[topic]])
 item = student.call('quanly.dangky', 'search_read', [[]], fields=['trang_thai_giao_de_tai', 'gvhd_id'])[0]
 assert item['trang_thai_giao_de_tai'] == 'da_giao' and item['gvhd_id'][0] == teacher

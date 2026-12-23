@@ -1,0 +1,128 @@
+<?xml version="1.0" encoding="utf-8"?>
+<templates xml:space="preserve">
+    <t t-name="quanly_datn.CouncilMembers">
+        <div class="datn_members">
+            <div class="d-flex flex-wrap align-items-center gap-3 mb-3" t-if="!props.readonly">
+                <button type="button" class="btn btn-primary datn_pick_teachers" t-on-click="pickTeachers"
+                        t-att-disabled="!capacity || state.busy">
+                    <i class="fa fa-check-square-o me-2"/>Chọn giảng viên
+                </button>
+                <label class="d-flex align-items-center gap-2 m-0">
+                    <input type="checkbox" class="form-check-input m-0 datn_pick_guest"
+                           t-att-checked="!!guest" t-att-disabled="state.busy || (!guest &amp;&amp; !capacity)"
+                           t-on-change="toggleGuest"/>
+                    Mời đại diện doanh nghiệp
+                </label>
+                <span class="text-muted small">Tối đa 1 khách mời ngoài trường, giữ vai trò Ủy viên.</span>
+            </div>
+            <div class="datn_member_status d-flex flex-wrap align-items-center gap-2"
+                 t-att-class="{ 'is-ready': ready }">
+                <i class="fa" t-att-class="ready ? 'fa-check-circle' : 'fa-users'"/>
+                <strong><t t-esc="members.length"/> thành viên</strong>
+                <span t-if="!props.readonly" t-esc="hint"/>
+            </div>
+            <div class="table-responsive" t-if="members.length">
+                <table class="table align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Thành viên</th><th>Vai trò trong hội đồng</th>
+                            <th class="text-end" t-if="props.record.resId">Đề tài phản biện</th>
+                            <th class="text-end" t-if="props.record.resId">Còn lại</th>
+                            <th t-if="!props.readonly" class="datn_member_remove"/>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr t-foreach="members" t-as="m" t-key="m.id">
+                            <t t-set="external" t-value="m === guest"/>
+                            <td>
+                                <span t-esc="nameOf(m)"/>
+                                <span t-if="external" class="badge rounded-pill ms-2 datn_external">Doanh nghiệp</span>
+                                <button t-if="m.data.guest_invitation &amp;&amp; !props.readonly" type="button"
+                                        class="btn btn-link btn-sm" t-on-click="editGuest">Sửa thông tin</button>
+                            </td>
+                            <td>
+                                <select t-if="!props.readonly &amp;&amp; !external" class="form-select datn_member_role"
+                                        t-att-aria-label="'Vai trò của ' + nameOf(m)"
+                                        t-on-change="ev => this.changeRole(m, ev)">
+                                    <option t-foreach="m.fields.vai_tro.selection" t-as="role" t-key="role[0]"
+                                            t-att-value="role[0]" t-att-selected="m.data.vai_tro === role[0]"
+                                            t-att-disabled="role[0] !== 'uy_vien' &amp;&amp; role[0] !== m.data.vai_tro &amp;&amp; hasRole(role[0])"
+                                            t-esc="role[1]"/>
+                                </select>
+                                <span t-else="" t-esc="m.fields.vai_tro.selection.find(r => r[0] === m.data.vai_tro)?.[1]"/>
+                            </td>
+                            <td class="text-end" t-if="props.record.resId" t-esc="external ? '—' : m.data.review_load"/>
+                            <td class="text-end" t-if="props.record.resId" t-esc="external ? '—' : m.data.review_left"/>
+                            <td t-if="!props.readonly" class="text-end">
+                                <button type="button" class="btn btn-link text-muted" t-att-title="'Bỏ ' + nameOf(m)" t-att-aria-label="'Bỏ ' + nameOf(m)"
+                                        t-att-disabled="state.busy" t-on-click="() => this.list.delete(m)">
+                                    <i class="fa fa-trash-o"/>
+                                </button>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </t>
+    <t t-name="quanly_datn.CouncilGuest">
+        <Dialog title="'Mời đại diện doanh nghiệp'" size="'md'">
+            <form id="datn_guest_form" t-on-submit.prevent="submit">
+                <div class="d-flex flex-wrap gap-3 mb-3" t-if="guests.length">
+                    <label class="form-check">
+                        <input type="radio" name="guest_mode" class="form-check-input" t-att-checked="!state.create"
+                               t-on-change="() => state.create = false"/>
+                        Chọn người đã có
+                    </label>
+                    <label class="form-check">
+                        <input type="radio" name="guest_mode" class="form-check-input" t-att-checked="state.create"
+                               t-on-change="() => state.create = true"/>
+                        Thêm người mới
+                    </label>
+                </div>
+                <div t-if="!state.create">
+                    <label class="form-label" for="datn_existing">Đại diện doanh nghiệp</label>
+                    <select id="datn_existing" t-model="state.id" class="form-select" required="required">
+                        <option value="">Chọn khách mời</option>
+                        <option t-foreach="guests" t-as="g" t-key="g.id" t-att-value="g.id">
+                            <t t-esc="g.ho_ten"/> · <t t-esc="g.don_vi"/> (<t t-esc="g.ma_dn"/>)
+                        </option>
+                    </select>
+                </div>
+                <div t-else="" class="row g-3">
+                    <div class="col-12">
+                        <p class="text-muted mb-0">Khi lưu hội đồng, hệ thống sẽ tạo tài khoản khách mời để chấm điểm với vai trò Ủy viên.</p>
+                    </div>
+                    <div class="col-sm-6">
+                        <label class="form-label" for="datn_guest_name">Họ và tên</label>
+                        <input id="datn_guest_name" class="form-control" required="required" t-model="state.profile.ho_ten"/>
+                    </div>
+                    <div class="col-sm-6">
+                        <label class="form-label" for="datn_guest_company">Doanh nghiệp</label>
+                        <input id="datn_guest_company" class="form-control" required="required" t-model="state.profile.don_vi"/>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label" for="datn_guest_email">Email</label>
+                        <input id="datn_guest_email" class="form-control" type="email" required="required" t-model="state.profile.email"/>
+                    </div>
+                    <div class="col-sm-6">
+                        <label class="form-label" for="datn_guest_code">Mã đăng nhập</label>
+                        <input id="datn_guest_code" class="form-control" placeholder="VD: DN001" autocomplete="off"
+                               required="required" pattern="\S+" t-model="state.profile.ma_dn"/>
+                    </div>
+                    <div class="col-sm-6">
+                        <label class="form-label" for="datn_guest_password">Mật khẩu ban đầu</label>
+                        <input id="datn_guest_password" class="form-control" type="password" autocomplete="new-password"
+                               required="required" t-model="state.profile.mat_khau"/>
+                    </div>
+                </div>
+            </form>
+            <t t-set-slot="footer">
+                <button type="submit" form="datn_guest_form" class="btn btn-primary" t-att-disabled="state.busy">
+                    <t t-esc="props.draft ? 'Cập nhật' : 'Thêm vào hội đồng'"/>
+                </button>
+                <button type="button" class="btn btn-secondary" t-on-click="props.close" t-att-disabled="state.busy">Hủy</button>
+            </t>
+        </Dialog>
+    </t>
+</templates>

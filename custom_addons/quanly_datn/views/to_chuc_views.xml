@@ -201,8 +201,16 @@
                     <group string="Tài khoản hệ thống" groups="quanly_datn.group_datn_ban_chu_nhiem">
                         <field name="user_id" readonly="not ui_manager" required="0" />
                         <field name="is_datn_admin" groups="base.group_system" invisible="not id"/>
-                        <button name="action_toggle_manager" string="Thay đổi quyền Admin" confirm="Cấp hoặc thu hồi quyền quản lý đợt của tài khoản này?" type="object" groups="base.group_system" invisible="not id"/>
-                        <field name="mat_khau_ban_dau"  password="True" invisible="id or user_id" required="not id and not user_id" placeholder="Tối thiểu 8 ký tự khi tạo tài khoản mới"/>
+                        <field name="is_department_head" invisible="1"/>
+                        <field name="is_faculty_lead" invisible="1"/>
+                        <div colspan="2" class="d-flex gap-2 flex-wrap" invisible="not id">
+                            <button name="action_toggle_head" type="object" string="Cấp quyền Trưởng bộ môn" invisible="is_department_head"/>
+                            <button name="action_toggle_head" type="object" string="Thu hồi quyền Trưởng bộ môn" invisible="not is_department_head" confirm="Thu hồi quyền Trưởng bộ môn?"/>
+                            <button name="action_toggle_lead" type="object" string="Cấp quyền Lãnh đạo khoa" invisible="is_faculty_lead"/>
+                            <button name="action_toggle_lead" type="object" string="Thu hồi quyền Lãnh đạo khoa" invisible="not is_faculty_lead" confirm="Thu hồi quyền Lãnh đạo khoa?"/>
+                        </div>
+                        <button name="action_toggle_manager" string="Thay đổi quyền Admin" confirm="Cấp hoặc thu hồi quyền Admin của tài khoản này?" type="object" groups="base.group_system" invisible="not id"/>
+                        <field name="mat_khau_ban_dau" password="True" invisible="id or user_id" required="not id and not user_id" placeholder="Nhập mật khẩu cho tài khoản mới"/>
                     </group>
                 </sheet>
                 <field name="ui_manager" invisible="1" />

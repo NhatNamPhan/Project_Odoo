@@ -17,6 +17,10 @@ w.Dialog = class extends w.owl.Component {
 };
 w.SelectCreateDialog = class {};
 const actions = new Map();
+const courses = w.Array.of(
+    { code: "5505141", label: "Cử nhân · 10 tín chỉ" },
+    { code: "5505323", label: "Kỹ sư · 12 tín chỉ" },
+);
 w.registry = { category: () => ({ add: (name, action) => actions.set(name, action) }) };
 let previewError = false;
 let invalidRows = false;
@@ -60,7 +64,7 @@ async function upload(file) {
 let imported = 0;
 async function mount() {
     const app = new w.owl.App(w.TestImportDialog, { templates, dev: true,
-        props: { batchId: 71, batchName: "ĐATN HK1 2026 - 2027", initialPassword: "",
+        props: { batchId: 71, batchName: "ĐATN HK1 2026 - 2027", initialPassword: "", courses,
             close() {}, onImported() { imported++; } } });
     const component = await app.mount(w.document.body);
     return { app, component };
@@ -83,7 +87,11 @@ async function mount() {
     assert(w.document.body.textContent.includes("22T3"));
     assert(button("Xác nhận import").disabled);
     const password = w.document.getElementById("datn-roster-password");
-    password.value = "Example-1234";
+    password.value = "   ";
+    password.dispatchEvent(new w.Event("input", { bubbles: true }));
+    await new Promise(resolve => w.requestAnimationFrame(resolve));
+    assert(button("Xác nhận import").disabled);
+    password.value = "123";
     password.dispatchEvent(new w.Event("input", { bubbles: true }));
     await settled(() => !button("Xác nhận import").disabled);
     button("Xác nhận import").click();
@@ -91,6 +99,7 @@ async function mount() {
     await settled(() => !!component.state.result && !component.state.busy);
     assert.equal(calls.filter(c => c.method === "import_students").length, 1);
     assert.equal(calls.at(-1).args[4], "server-digest");
+    assert.equal(calls.at(-1).args[5], "123");
     assert.equal(imported, 1);
     await settled(() => !button("Xác nhận import"));
     app.destroy();
@@ -110,8 +119,19 @@ async function mount() {
     await settled(() => !!component.state.preview && !component.state.busy);
     await settled(() => !!button("Kiểm tra lại"));
     assert(!button("Xác nhận import"), "Rows with errors must not offer confirmation");
+    const engineers = w.document.querySelector('input[name="datn-roster-course"][value="5505323"]');
+    engineers.click();
+    await settled(() => !component.state.preview && !!button("Kiểm tra dữ liệu"));
+    assert.equal(component.state.course, "5505323");
+    button("Kiểm tra dữ liệu").click();
+    await settled(() => !!component.state.preview && !component.state.busy);
+    assert.equal(calls.at(-1).args.at(-1), "5505323");
+    await upload(new w.File(["Other bytes"], "another.xlsx"));
+    await settled(() => !component.state.busy && !!component.state.file);
+    assert.equal(component.state.course, "");
+    assert.equal(component.state.preview, null);
     previewError = true;
-    button("Kiểm tra lại").click();
+    button("Kiểm tra dữ liệu").click();
     await settled(() => !component.state.busy);
     assert.equal(component.state.preview, null);
     await settled(() => w.document.body.textContent.includes("Không có quyền import"));
@@ -136,13 +156,27 @@ async function mount() {
     assert.equal(calls.at(-1).method, "add_topics");
     assert.equal(JSON.stringify(calls.at(-1).args), "[[8],[11,12]]");
     actions.get("quanly_datn.import_students")(env, { params: {
-        batchId: 71, batchName: "ĐATN", initialPassword: "",
+        batchId: 71, batchName: "ĐATN", initialPassword: "", courses,
     } });
     dialogOptions.onClose();
     assert.equal(reloads, 1);
     dialog.props.onImported();
     dialogOptions.onClose();
     assert.equal(reloads, 2);
+    actions.get("quanly_datn.pick_records")(env, { params: {
+        parent_model: "quanly.dotdoan", parent_id: 71, res_model: "quanly.sinhvien",
+        method: "add_students", domain: [], title: "ĐATN", courses,
+    } });
+    const chooser = new w.owl.App(dialog.type, { templates, dev: true,
+        props: { ...dialog.props, close() {} } });
+    await chooser.mount(w.document.body);
+    button("Kỹ sư · 12 tín chỉ · 5505323").click();
+    assert.equal(dialog.type, w.SelectCreateDialog);
+    assert(dialog.props.title.includes("5505323"));
+    await dialog.props.onSelected([82, 83]);
+    assert.equal(calls.at(-1).method, "add_students");
+    assert.equal(JSON.stringify(calls.at(-1).args), '[[71],[82,83],"5505323"]');
+    chooser.destroy();
     console.log("PASS: actual Owl template/render, file validation, escaped preview, double-submit guard, errors and empty reopened state");
     console.log("PASS: native picker disables create and sends IDs directly to ERD operations; no persisted wizard state");
     dom.window.close();

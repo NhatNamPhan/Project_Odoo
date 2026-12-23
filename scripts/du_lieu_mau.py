@@ -2,19 +2,20 @@
 
 Chỉ dùng trên CSDL trống của dự án. Tập lệnh không được nạp khi cài module.
 Đặt demo_target bằng đúng tên database trong phiên shell để cho phép ghi.
-Thư mục tạm chứa mật khẩu ngẫu nhiên chỉ được tạo khi kiểm tra đã đạt.
+Mỗi bộ mẫu có một mật khẩu chung, chỉ dùng để thử trên máy cục bộ.
+Tệp tài khoản chỉ được tạo khi kiểm tra đã đạt.
 """
 from base64 import b64encode
 from datetime import date, datetime, timedelta
 from io import BytesIO
 from pathlib import Path
-from secrets import token_urlsafe
+from secrets import randbelow
 from tempfile import mkdtemp
 from unittest.mock import patch
 from contextlib import contextmanager
 
 from odoo import fields
-from odoo.addons.quanly_datn.models.rubric import COUNCIL
+from odoo.addons.quanly_datn.models.rubric import COUNCIL, REVIEW
 from openpyxl import load_workbook
 from reportlab.pdfgen.canvas import Canvas
 from reportlab.pdfbase import pdfmetrics
@@ -42,9 +43,9 @@ STUDENTS = [
 ]
 # Mã lớp, năm nhập học, mã học phần mô phỏng, học kỳ, năm học, lịch theo giờ Việt Nam.
 BATCHES = [
-    ('22T1', 2022, '1022133.2510.01', 'he', '2025-2026', '2026-07-27', '2026-08-07'),
-    ('22T2', 2022, '1022133.2610.02', '1', '2026-2027', '2026-09-21', '2026-10-02'),
-    ('23T1', 2023, '1022133.2620.01', '2', '2026-2027', '2026-12-07', '2026-12-28'),
+    ('22T1', 2022, '5505141', 'he', '2025-2026', '2026-07-27', '2026-08-07'),
+    ('22T2', 2022, '5505141', '1', '2026-2027', '2026-09-21', '2026-10-02'),
+    ('23T1', 2023, '5505323', '2', '2026-2027', '2026-12-07', '2026-12-28'),
 ]
 # Tên, phạm vi và ba thực thể chính cho từng đồ án. Các thực thể 1 và 3
 # cùng có quan hệ một-nhiều với thực thể 2.
@@ -100,8 +101,8 @@ TZ = timedelta(hours=7)
 NOW = datetime.utcnow().replace(microsecond=0)
 KEY = 'quanly_datn.sample.20261214'
 ADMIN = env.ref('base.user_admin')
-PASSWORDS = {}
-ACCOUNTS = []
+DEMO_PASSWORD = f'datn{randbelow(10000):04d}'
+ACCOUNTS = {}
 
 
 def require(ok, reason):
@@ -128,12 +129,6 @@ def event(at):
         yield
 
 
-def remember(login, name, note):
-    PASSWORDS[login] = token_urlsafe(14)
-    ACCOUNTS.append((login, name, note))
-    return PASSWORDS[login]
-
-
 def student_code(k, i):
     return f'{BATCHES[k][1] % 100:02}11505319{k + 1}{i:03}'
 
@@ -145,7 +140,7 @@ def create_people():
         model('lopsinhhoat').create({'ma_lop': label, 'ten_lop': label, 'nien_khoa': f'{year} - {year+4}',
                                      'chuyen_nganh_id': major.id})
     staff = {}
-    roles = ['Admin Khoa, Chủ tịch HĐ 1', 'Admin Bộ môn, Thư ký HĐ 1', 'Ủy viên HĐ 1',
+    roles = ['Lãnh đạo khoa, Chủ tịch HĐ 1', 'Trưởng bộ môn, Thư ký HĐ 1', 'Ủy viên HĐ 1',
              'GVHD của SV 22T2 số 02', 'GVHD, có đề xuất cần sửa', 'Chủ tịch HĐ 2', 'Thư ký HĐ 2, duyệt lưu chiểu',
              'Ủy viên HĐ 2, duyệt bản chạy thử', 'Ủy viên HĐ 2, duyệt bài nộp lại', 'Ủy viên HĐ 2, còn 2 phiếu trống']
     for i, name in enumerate(TEACHERS, 1):
@@ -154,24 +149,26 @@ def create_people():
             'ma_gv': code, 'ho_ten': name, 'chuyen_nganh_id': major.id,
             'hoc_ham_hoc_vi': 'tien_si' if i in (1, 2, 6, 9) else 'thac_si',
             'email': code.lower() + '@cntt.example.test', 'han_muc_huong_dan': 4,
-            'mat_khau_ban_dau': remember(code, name, roles[i-1]),
+            'mat_khau_ban_dau': DEMO_PASSWORD,
         })
+        ACCOUNTS[code] = (name, roles[i-1])
         staff[i].user_id.sudo().write({'tz': 'Asia/Ho_Chi_Minh', 'lang': ADMIN.lang})
-        if i <= 2:
-            staff[i].action_toggle_manager()
-            require(staff[i].is_datn_admin, 'Thiếu quyền Admin kiêm giảng viên')
+        if i == 1:
+            staff[i].action_toggle_lead()
+        elif i == 2:
+            staff[i].action_toggle_head()
     return staff
 
 
 SCENARIOS = [
     ['Đã công bố điểm, chờ SV nộp lưu chiểu', 'Đã nộp lưu chiểu, chờ GV907 duyệt',
      'GV908 đã duyệt lưu chiểu, chờ Admin xác nhận', 'Đã lưu chiểu', 'Đã lưu chiểu',
-     'Đã khóa điểm, chờ công bố HĐ 2', 'Chờ GV906 xác nhận điểm quyển',
-     'Chờ GV907 nhập và ghi nhận điểm quyển', 'Thiếu phiếu GV910 và điểm quyển', 'Cả 5 phiếu còn trống'],
+     'Đã khóa điểm, chờ công bố HĐ 2', 'Chờ GVPB xác nhận điểm',
+     'Chờ GVPB chấm điểm', 'Thiếu phiếu GV910 và điểm phản biện', 'Còn 5 phiếu hội đồng và 1 phiếu phản biện'],
     ['Chưa nộp ERD', 'Đã lưu nháp ERD', 'Chờ Admin nhận bản cứng ERD', 'Đã nhận bản cứng, chờ Admin duyệt',
      'GV907 yêu cầu sửa bản chạy thử', 'Chờ GV908 đánh giá bản chạy thử', 'Đã nộp lại lần 2, chờ GV909',
      'Đủ điều kiện gửi yêu cầu bảo vệ', 'Chờ GV901 xét bảo vệ', 'GV902 đã đồng ý bảo vệ'],
-    ['Chưa chọn đề tài', 'Đã chọn, có thể đổi đề tài', 'Đề xuất riêng chờ Admin duyệt và chọn GVHD',
+    ['Chưa chọn đề tài', 'Đã chọn, có thể đổi đề tài', 'Đề xuất riêng chờ Trưởng bộ môn duyệt và chọn GVHD',
      'Đề xuất cần chỉnh sửa rồi gửi lại', 'Đề xuất đã được duyệt, GV910 hướng dẫn',
      'Đã chọn đề tài của GV903', 'Đã chọn đề tài của GV904', 'Chưa chọn, có thể tự đề xuất',
      'Chưa chọn, có thể thử phân tự động sau hạn', 'Chưa chọn đề tài'],
@@ -192,10 +189,10 @@ def enroll(k, batch):
     stream = BytesIO()
     wb.save(stream)
     file = b64encode(stream.getvalue()).decode()
-    filename = f'Danh_sach_{label}.xlsx'
-    plan = batch.preview_students(file, filename)
+    filename = f'Danh-sach-{label}.xlsx'
+    plan = batch.preview_students(file, filename, course=BATCHES[k][2])
     require(plan['counts']['moi'] == 10 and not plan['counts']['loi'], str(plan['counts']))
-    result = batch.import_students(file, filename, '', plan['digest'], token_urlsafe(24))
+    result = batch.import_students(file, filename, '', plan['digest'], DEMO_PASSWORD, BATCHES[k][2])
     require(result['created'] == result['added'] == 10, 'Sai số lượng sinh viên sau import')
     roster = {}
     for i in range(1, 11):
@@ -204,10 +201,8 @@ def enroll(k, batch):
         row.ensure_one()
         sv = row.sinh_vien_id
         require(sv.lop_sinh_hoat_id.ma_lop == label and sv.ngay_sinh.year == year-18, code)
-        first_login = k == 2 and i in (1, 8, 9, 10)
-        note = SCENARIOS[k][i-1] + (' · Đổi mật khẩu lần đầu' if first_login else '')
-        sv.user_id.sudo().write({'password': remember(code, sv.ho_ten, note),
-            'datn_initial_password': first_login, 'tz': 'Asia/Ho_Chi_Minh', 'lang': ADMIN.lang})
+        ACCOUNTS[code] = (sv.ho_ten, SCENARIOS[k][i-1])
+        sv.user_id.sudo().write({'tz': 'Asia/Ho_Chi_Minh', 'lang': ADMIN.lang})
         roster[i] = row
     return roster
 
@@ -215,16 +210,19 @@ def enroll(k, batch):
 def setup_batch(k, staff):
     label, _, course, term, year, start, end = BATCHES[k]
     init = utc(start)
-    attrs = {'ma_hoc_phan':course, 'hoc_ky':term, 'nien_khoa':year, 'ngay_bat_dau':start,
+    years = model('namhoc')
+    start_year = int(year[:4])
+    academic = years.search([('nam_bat_dau','=',start_year)], limit=1) or years.create({'nam_bat_dau':start_year})
+    attrs = {'hoc_ky':term, 'nam_hoc_id':academic.id, 'ngay_bat_dau':start,
              'han_dang_ky':utc(end,23,59)}
     if k == 0:
-        attrs.update(ten_hoc_phan='Đồ án tốt nghiệp · Bảo vệ bổ sung', ngay_bat_dau_bao_ve='2026-12-11',
+        attrs.update(ngay_bat_dau_bao_ve='2026-12-11',
                      ngay_ket_thuc_bao_ve='2026-12-12')
     elif k == 1:
         attrs.update(ngay_bat_dau_bao_ve='2027-01-15', ngay_ket_thuc_bao_ve='2027-01-16')
     with event(init):
-        batch = model('dotdoan').create(attrs)
-        model('giangviendotdoan').create([{'dot_do_an_id':batch.id,'giang_vien_id':gv.id,'han_muc':4}
+        batch = model('dotdoan',staff[2].user_id).create(attrs)
+        model('giangviendotdoan',staff[2].user_id).create([{'dot_do_an_id':batch.id,'giang_vien_id':gv.id,'han_muc':4}
                                            for gv in staff.values()])
         roster = enroll(k, batch)
     bank = TOPICS[(0,11,22)[k]:][:len(GUIDES[k])]
@@ -237,14 +235,9 @@ def setup_batch(k, staff):
         with event(init + timedelta(days=1,minutes=idx*9)):
             proposal = model('nganhangdetai', author).create({
                 'dot_do_an_id':batch.id, 'ten_de_tai':title, 'mo_ta':description,
-            }).with_user(ADMIN)
+            }).with_user(staff[2].user_id)
         proposals[idx] = proposal
-        with event(init + timedelta(days=2,minutes=idx*9)):
-            if k == 2 and idx == 13:
-                proposal.feedback = 'Bổ sung tiêu chí đánh giá khả năng tiếp cận và phạm vi các tòa nhà khảo sát.'
-                proposal.action_request_edit()
-            elif k != 2 or idx < 13:
-                proposal.action_duyet()
+        require(proposal.trang_thai == 'da_duyet', 'Đề tài GV chưa có trong ngân hàng')
     with event(init + timedelta(days=3)):
         batch.action_mo_dang_ky()
     picks = {2:1, 6:2, 7:3} if k==2 else {i:i for i in range(1,10)}
@@ -257,7 +250,7 @@ def setup_batch(k, staff):
         with event(init + timedelta(days=4,minutes=i*11)):
             proposal = model('nganhangdetai',roster[i].sinh_vien_id.user_id).create({
                 'dot_do_an_id':batch.id,'ten_de_tai':title, 'mo_ta':description,'wish_id':gv.id,
-            }).with_user(ADMIN)
+            }).with_user(staff[2].user_id)
         with event(init + timedelta(days=4,hours=5,minutes=i*7)):
             if k==2 and i==4:
                 proposal.feedback = 'Làm rõ cách phân khu, thời gian giữ chỗ và cách xử lý hai đơn trùng vị trí.'
@@ -272,7 +265,7 @@ def setup_batch(k, staff):
         with event(init + timedelta(days=4,hours=7)):
             model('thongbao').create({'dot_do_an_id':batch.id, 'tieu_de':'Hướng dẫn chọn đề tài học kỳ 2',
               'noi_dung':'<p>Chọn một đề tài còn trống hoặc gửi đề xuất riêng trước 23:59 ngày 28/12/2026. '
-                          'Nếu cần sửa đề xuất, xem phản hồi của Admin và gửi lại trước hạn.</p>'})
+                          'Nếu cần sửa đề xuất, xem phản hồi của Trưởng bộ môn và gửi lại trước hạn.</p>'})
     print('Đã tạo', batch.ten_dot, label, len(batch.ngan_hang_de_tai_ids), 'đề xuất', flush=True)
     return batch, roster, bank
 
@@ -380,8 +373,8 @@ def submit(topic, spec, stage, period, at, result, previous=None):
     sv, guide = topic.sinh_vien_id, topic.giang_vien_huong_dan_id
     rev = 2 if previous else 1
     pdf = report_pdf(topic, spec, stage, at, rev)
-    prefix = ['ERD','Chay_thu','Quyen_bao_cao'][stage]
-    name = f'{prefix}_{sv.ma_sv}_v{rev}.pdf'
+    prefix = ['ERD','Chay-thu','Quyen-bao-cao'][stage]
+    name = f'{prefix}-{sv.ma_sv}-v{rev}.pdf'
     vals = {'de_tai_id': topic.id, 'dot_bao_cao_id': period.id,
             'ten_tep': name, 'file_bao_cao':pdf, 'ban_truoc_id':previous.id if previous else False}
     with event(at):
@@ -400,7 +393,7 @@ CREATE TABLE "{b}" (
 """
             files = env['ir.attachment'].with_user(sv.user_id).create([
                 {'res_model':draft._name,'res_id':draft.id,'name':n,'datas':content}
-                for n,content in [(name,pdf),(f'ERD_{sv.ma_sv}.sql',b64encode(sql.encode()))]])
+                for n,content in [(name,pdf),(f'ERD-{sv.ma_sv}.sql',b64encode(sql.encode()))]])
             draft.write({'file_bao_cao':False,'tep_ids':[(6,0,files.ids)]})
         if result=='draft':
             return draft
@@ -433,7 +426,7 @@ def progress(k,batch,roster,bank):
         periods = []
         for stage,(label,detail) in enumerate(MILESTONES):
             start,due = TIMES[k][stage]
-            periods.append(model('dotbaocao').create({
+            periods.append(model('dotbaocao',batch.env.user).create({
                 'dot_do_an_id':batch.id,'ten_dot_bao_cao':label,'noi_dung_yeu_cau':detail,
                 'can_cung':stage==0, 'nguoi_duyet':'admin' if stage==0 else 'gvhd',
                 'ngay_mo':utc(start,7), 'han_nop':due,'han_nop_luc':utc(due,23,59),
@@ -493,7 +486,7 @@ MARKS = [
     (8,17,17,8,8,8,16), (9,17,18,9,9,8,17), (9,18,18,9,9,9,18),
     (8,17,17,9,8,8,17), (9,17,18,9,9,9,17), (8,16,16,8,8,8,15),
 ]
-BOOK = [8.0, 8.8, 7.5, 8.1, 8.5, 8.9, 8.2, 8.6, 7.9, 8.5]
+REVIEW_TARGET = [8.0, 8.8, 7.5, 8.1, 8.5, 8.9, 8.2, 8.6, 7.9, 8.5]
 
 
 def defense(batch,topics,staff,bank):
@@ -505,7 +498,7 @@ def defense(batch,topics,staff,bank):
             start=utc(day,8)
             entries = [(0,0,{'giang_vien_id':staff[n].id,'vai_tro':role})
                        for n,role in zip(members,['chu_tich','thu_ky']+['uy_vien']*(len(members)-2))]
-            council = model('hoidong').create({
+            council = model('hoidong',staff[2].user_id).create({
                 'dot_do_an_id':batch.id,'ten_hoi_dong':f'Hội đồng {len(committees)+1} · Công nghệ thông tin',
                 'thoi_gian_bao_ve':start,'ket_thuc':utc(day,11,15),'dia_diem':'Phòng '+room,
                 'thanh_vien_ids':entries,
@@ -513,7 +506,8 @@ def defense(batch,topics,staff,bank):
             council.add_topics([topics[i].id for i in students])
             for slot,i in enumerate(students):
                 topics[i].write({'defense_slot':start + timedelta(minutes=35*slot)})
-            council.action_chot_lich()
+            council.action_assign_reviewers()
+            council.with_user(staff[1].user_id).action_chot_lich()
             committees.append((council,members,students,start))
     with event(utc('2026-12-11',7,45)):
         batch.action_bat_dau_bao_ve()
@@ -541,24 +535,23 @@ def defense(batch,topics,staff,bank):
                     sheet.action_xac_nhan_diem()
             if i<=7:
                 with event(topic.defense_slot+timedelta(minutes=28)):
-                    book=topic.with_user(secretary)
-                    book.write({'diem_quyen':BOOK[i-1],'bien_ban':'Hội đồng thống nhất điểm quyển. '
-                                'Bổ sung trường hợp thiếu khóa ngoại của bảng '+bank[i-1][2].split()[1]+
-                                ' và giới hạn của bộ dữ liệu trước khi lưu chiểu.'})
-                    book.action_record_book()
+                    topic.with_user(secretary).write({'bien_ban':'Bổ sung trường hợp thiếu khóa ngoại và giới hạn bộ dữ liệu.'})
+                    sheet=topic.phieu_pb_ids.with_user(topic.gvpb_id.user_id)
+                    marks=[9,18,int(round(REVIEW_TARGET[i-1]*10))-63,9,18,9]
+                    sheet.write(dict(zip(REVIEW,map(str,marks))))
                     if i<=6:
-                        topic.with_user(chair).action_confirm_book()
+                        sheet.action_confirm()
         if len(members)==3:
             with event(start+timedelta(hours=3,minutes=5)):
                 council.with_user(chair).action_chair_complete()
-                council.action_hoan_thanh()
+                council.with_user(staff[1].user_id).action_hoan_thanh()
     for i in (2,3,4,5):
         topic = topics[i]
         sv = topic.sinh_vien_id
         at=utc('2026-12-11',15,i*7)
         with event(at):
             topic.with_user(sv.user_id).write({
-                'ten_luu_chieu':f'Luu_chieu_{sv.ma_sv}.pdf',
+                'ten_luu_chieu':f'Luu-chieu-{sv.ma_sv}.pdf',
                 'bao_cao_luu_chieu':report_pdf(topic, bank[i-1],3,at,2),
             })
         if i>=3:
@@ -566,7 +559,7 @@ def defense(batch,topics,staff,bank):
                 topic.with_user(topic.giang_vien_huong_dan_id.user_id).action_review_archive()
         if i>=4:
             with event(at+timedelta(minutes=75)):
-                topic.action_luu_chieu()
+                topic.with_user(ADMIN).action_luu_chieu()
     print('Đã tạo hội đồng và các hồ sơ lưu chiểu',flush=True)
 
 
@@ -585,15 +578,14 @@ def verify():
         mirrored=env.cr.fetchone()[0]
         actual=model(name).sudo().search_count([])
         require(actual==mirrored==n, f'{name} / Odoo {actual}, ERD {mirrored}, dự kiến {n}')
-    users=env['res.users'].sudo().search([('login','in',list(PASSWORDS))])
-    require(len(users)==40 and len(set(PASSWORDS.values()))==40, 'Lỗi tài khoản')
-    require(len(users.filtered('datn_initial_password'))==4, 'Sai cấu hình đổi mật khẩu')
+    users=env['res.users'].sudo().search([('login','in',list(ACCOUNTS))])
+    require(len(users)==len(ACCOUNTS)==40, 'Lỗi tài khoản')
     for user in users:
         require(user.datn_role and not user.has_group('base.group_system'),user.login)
-    require(len(users.filtered(lambda u:u.datn_role=='bcn'))==2,'Sai số lượng Admin mẫu')
-    for role in ['admin','giang_vien','sinh_vien']:
+    require(set(users.mapped('datn_role')) == {'tbm','ldk','giang_vien','sinh_vien'},'Sai vai trò mẫu')
+    for role, count in {'admin': 1, 'truongBoMon': 1, 'lanhDaoKhoa': 1, 'giangVien': 8, 'sinhVien': 30}.items():
         env.cr.execute('SELECT count(*) FROM erd."NGUOIDUNG" WHERE "idVaiTro"=%s', [role])
-        require(env.cr.fetchone()[0]=={'admin':3,'giang_vien':8,'sinh_vien':30}[role],role)
+        require(env.cr.fetchone()[0] == count, role)
     topics=model('detai').search([])
     for topic in topics:
         p=topic.ngan_hang_de_tai_id
@@ -602,7 +594,7 @@ def verify():
         if topic.da_khoa_diem:
             grades=topic.phieu_cham_diem_ids.mapped('diem_cham')
             mean=sum(Decimal(str(x)) for x in grades)/len(grades)
-            total=(mean+Decimal(str(topic.diem_gvhd))+Decimal(str(topic.diem_quyen)))/3
+            total=(mean+Decimal(str(topic.diem_gvhd))+Decimal(str(topic.diem_phan_bien)))/3
             require(total.quantize(Decimal('0.1'),rounding=ROUND_HALF_UP)==Decimal(str(topic.diem_tong_ket)),
                     'Điểm tổng kết '+topic.ma_de_tai)
     require(len(topics.filtered('da_khoa_diem'))==6, 'Sai số đề tài khóa điểm')
@@ -627,15 +619,15 @@ def verify():
 def account_sheet():
     lines = ['# Tài khoản thử nghiệm ĐATN', '',
         '[Mở trang đăng nhập](http://localhost:8069/web/login?db=datn_db) · [Tổng quan](http://localhost:8069/odoo/quan-ly-do-an)', '',
-        'Dữ liệu giả lập ngày 14/12/2026. Chỉ dùng trong môi trường kiểm thử. Giữ tệp này trên máy, tránh chia sẻ hoặc đưa vào Git.',
-        'Mỗi tài khoản có mật khẩu riêng. Các dòng ghi “Đổi mật khẩu lần đầu” bắt buộc đổi mật khẩu rồi đăng nhập lại. Các tài khoản đã có hoạt động mô phỏng có thể sử dụng ngay.',
-        'Mật khẩu bên dưới là mật khẩu tại thời điểm nạp, sẽ không tự cập nhật sau khi đổi.', '',
+        f'**Mật khẩu chung cho 40 tài khoản mẫu** — `{DEMO_PASSWORD}`', '',
+        'Chỉ dùng trên máy thử nghiệm. Giữ tệp này trên máy, tránh chia sẻ hoặc đưa vào Git.',
+        'Đăng nhập trực tiếp bằng mật khẩu được cấp. Nếu đã tự đổi mật khẩu, hãy dùng mật khẩu mới.', '',
         'Để thử nhanh, dùng GV901 ở cửa sổ thường và 23115053193002 ở cửa sổ riêng tư. Hạn chọn là 23:59 ngày 28/12/2026, giờ Việt Nam.']
-    for group,header in enumerate(['Giảng viên và Admin', '22T1 · Hội đồng và lưu chiểu',
+    for group,header in enumerate(['Giảng viên và quản lý', '22T1 · Hội đồng và lưu chiểu',
                                    '22T2 · Báo cáo và xét bảo vệ','23T1 · Chọn và đề xuất đề tài']):
-        lines.extend(['','## '+header,'','| Tài khoản | Mật khẩu | Họ tên | Tình huống ban đầu |','|---|---|---|---|'])
-        for login,name,note in ACCOUNTS[group*10:(group+1)*10]:
-            lines.append(f'| `{login}` | `{PASSWORDS[login]}` | {name} | {note} |')
+        lines.extend(['','## '+header,'','| Tài khoản | Họ tên | Tình huống ban đầu |','|---|---|---|'])
+        for login,(name,note) in list(ACCOUNTS.items())[group*10:(group+1)*10]:
+            lines.append(f'| `{login}` | {name} | {note} |')
     return '\n'.join(lines)+'\n'
 
 
@@ -643,8 +635,8 @@ def seed():
     target = env.cr.dbname
     require(globals().get('demo_target')==target and target in ('datn_db','datn_v4_sample'),
             'Cần chỉ định đúng database thử nghiệm')
-    require(env['ir.module.module'].search([('name','=','quanly_datn')]).latest_version=='18.0.4.1.0',
-            'Bộ dữ liệu dành cho module 18.0.4.1.0')
+    version = env['ir.module.module'].search([('name','=','quanly_datn')]).latest_version
+    require(version in ('18.0.4.5.0', '18.0.4.5.1'), 'Bộ dữ liệu dành cho module 18.0.4.5.x')
     env.cr.execute('SELECT pg_advisory_xact_lock(hashtext(%s))',[KEY])
     params=env['ir.config_parameter'].sudo()
     if params.get_param(KEY):
@@ -664,11 +656,11 @@ def seed():
                 defense(batch,topics,staff,bank)
     # Leave recent notices unread so that the inbox shows pending work.
     with event(utc('2026-12-08',18)):
-        for user in env['res.users'].sudo().search([('login','in',list(PASSWORDS)),('datn_initial_password','=',False)]):
+        for user in env['res.users'].sudo().search([('login','in',list(ACCOUNTS))]):
             inbox = model('nguoinhanthongbao',user)
             inbox.search([('nguoi_nhan_id','=',user.id),('thong_bao_id.ngay_tao','<',utc('2026-12-07'))]).action_danh_dau_da_doc()
     verify()
-    params.set_param(KEY,'18.0.4.1.0')
+    params.set_param(KEY, version)
     folder=Path(mkdtemp(prefix='datn_demo_',dir='/tmp'))
     sheet=folder/'TAI_KHOAN.md'
     sheet.write_text(account_sheet(),encoding='utf-8')

@@ -34,7 +34,7 @@
                 <p><strong t-field="paper.hoi_dong_id"/> · <span t-field="paper.hoi_dong_id.thoi_gian_bao_ve"/></p>
                 <h4 t-field="paper.de_tai_id.ten_de_tai"/>
                 <p><span t-field="paper.de_tai_id.sinh_vien_id.ho_ten"/> · <span t-field="paper.de_tai_id.sinh_vien_id.ma_sv"/></p>
-                <p><span t-field="paper.giang_vien_id.ho_ten"/> · <span t-field="paper.vai_tro"/></p>
+                <p><span t-field="paper.hoi_dong_giang_vien_id.display_name"/></p>
                 <table class="table table-bordered">
                     <thead><tr><th>Tiêu chí</th><th>Điểm</th></tr></thead>
                     <tbody>
@@ -49,7 +49,7 @@
                     </tbody>
                 </table>
                 <h5>Nhận xét</h5><div t-field="paper.nhan_xet"/>
-                <p class="text-end mt-5">Giảng viên ký và ghi rõ họ tên</p>
+                <p class="text-end mt-5">Thành viên hội đồng ký và ghi rõ họ tên</p>
             </div>
         </t>
     </template>

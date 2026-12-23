@@ -6,9 +6,10 @@
 -- Hệ Quản Trị CSDL: PostgreSQL (15+)
 -- File: database_schema_postgres.sql
 -- Trình cài đặt bằng psql cho CSDL riêng, không xóa dữ liệu nếu đã có schema.
--- Với pgAdmin, mở trực tiếp ../custom_addons/quanly_datn/sql/erd.sql.
+-- Với pgAdmin, chạy erd.sql rồi review.sql trong cùng giao dịch ở CSDL riêng.
 -- Với Odoo, cài đặt/nâng cấp module thay vì chạy lệnh này.
 \set ON_ERROR_STOP on
 BEGIN;
 \ir ../custom_addons/quanly_datn/sql/erd.sql
+\ir ../custom_addons/quanly_datn/sql/review.sql
 COMMIT;

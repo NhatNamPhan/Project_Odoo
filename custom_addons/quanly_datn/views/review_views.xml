@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+  <record id="guest_list" model="ir.ui.view">
+    <field name="name">quanly.doanhnghiep.list</field>
+    <field name="model">quanly.doanhnghiep</field>
+    <field name="arch" type="xml">
+      <list delete="0">
+        <field name="ma_dn"/><field name="ho_ten"/><field name="don_vi"/><field name="email"/><field name="active"/>
+      </list>
+    </field>
+  </record>
+  <record id="guest_form" model="ir.ui.view">
+    <field name="name">quanly.doanhnghiep.form</field>
+    <field name="model">quanly.doanhnghiep</field>
+    <field name="arch" type="xml">
+      <form delete="0" duplicate="0">
+        <sheet>
+          <h2>Đại diện doanh nghiệp</h2>
+          <p>Khách mời đăng nhập bằng mã riêng, chỉ xem lịch, báo cáo cuối kỳ và chấm phiếu hội đồng được phân công.</p>
+          <group>
+            <group><field name="ho_ten"/><field name="don_vi"/><field name="email"/></group>
+            <group>
+              <field name="ma_dn" readonly="id" placeholder="VD: DN001"/>
+              <field name="mat_khau" string="Mật khẩu" password="1" required="not id" placeholder="Để trống khi sửa nếu giữ mật khẩu cũ"/>
+              <field name="active"/>
+            </group>
+          </group>
+        </sheet>
+      </form>
+    </field>
+  </record>
+  <record id="action_guest" model="ir.actions.act_window">
+    <field name="name">Đại diện doanh nghiệp</field><field name="res_model">quanly.doanhnghiep</field>
+    <field name="view_mode">list,form</field>
+  </record>
+  <menuitem id="menu_guest" action="action_guest" parent="menu_sub_to_chuc_root" groups="group_datn_ban_chu_nhiem"/>
+  <record id="review_list" model="ir.ui.view">
+    <field name="name">quanly.phieuphanbien.list</field><field name="model">quanly.phieuphanbien</field>
+    <field name="arch" type="xml">
+      <list create="0" delete="0" default_order="trang_thai,id">
+        <field name="de_tai_id"/><field name="sinh_vien_id"/><field name="hoi_dong_id"/>
+        <field name="giang_vien_id"/><field name="diem_cham" invisible="trang_thai!='da_cham'"/>
+        <field name="trang_thai" widget="badge" decoration-success="trang_thai=='da_cham'" decoration-warning="trang_thai=='chua_cham'"/>
+      </list>
+    </field>
+  </record>
+  <record id="review_form" model="ir.ui.view">
+    <field name="name">quanly.phieuphanbien.form</field><field name="model">quanly.phieuphanbien</field>
+    <field name="arch" type="xml">
+      <form class="datn_review" create="0" delete="0" duplicate="0">
+        <header>
+          <button name="action_confirm" string="Xác nhận điểm phản biện" type="object" class="btn-primary"
+                  invisible="not can_grade" confirm="Xác nhận và khóa phiếu phản biện này?"/>
+          <field name="trang_thai" widget="statusbar"/>
+        </header>
+        <sheet>
+          <field name="can_grade" invisible="1"/>
+          <h2>Phiếu phản biện</h2>
+          <p class="alert alert-info" invisible="not can_grade">Chọn đủ 6 tiêu chí, kể cả điểm 0. Phiếu này tính riêng cho cột GVPB. Điểm hội đồng được nhập trên phiếu thành viên.</p>
+          <group><group><field name="de_tai_id" readonly="1"/><field name="sinh_vien_id"/></group>
+            <group><field name="hoi_dong_id"/><field name="giang_vien_id"/></group>
+          </group>
+          <group>
+            <group string="Nội dung và sản phẩm · 6 điểm">
+              <field name="pb_moi" placeholder="Chọn điểm" readonly="not can_grade"/><field name="pb_ky_nang" placeholder="Chọn điểm" readonly="not can_grade"/>
+              <field name="pb_san_pham" placeholder="Chọn điểm" readonly="not can_grade"/>
+            </group>
+            <group string="Phương tiện và trình bày · 4 điểm">
+              <field name="pb_cong_cu" placeholder="Chọn điểm" readonly="not can_grade"/><field name="pb_bo_cuc" placeholder="Chọn điểm" readonly="not can_grade"/>
+              <field name="pb_hinh_thuc" placeholder="Chọn điểm" readonly="not can_grade"/>
+            </group>
+          </group>
+          <group><field name="nhan_xet" placeholder="Nhận xét về nội dung, sản phẩm và câu hỏi tại buổi bảo vệ" readonly="not can_grade"/>
+            <field name="diem_cham" readonly="1"/><field name="ngay_cham" invisible="not ngay_cham"/>
+          </group>
+        </sheet>
+      </form>
+    </field>
+  </record>
+  <record id="action_review" model="ir.actions.act_window">
+    <field name="name">Phiếu phản biện</field><field name="res_model">quanly.phieuphanbien</field>
+    <field name="view_mode">list,form</field>
+  </record>
+  <menuitem id="menu_review" action="action_review" parent="menu_sub_hoi_dong_root" groups="group_datn_giang_vien" sequence="21"/>
+  <template id="report_review">
+    <t t-call="web.html_container">
+      <t t-foreach="docs" t-as="p"><div class="page">
+        <h2>Phiếu phản biện đồ án tốt nghiệp</h2>
+        <p t-field="p.hoi_dong_id"/><p t-field="p.de_tai_id"/>
+        <p>Sinh viên: <span t-field="p.sinh_vien_id"/></p>
+        <p>Người phản biện: <span t-field="p.giang_vien_id"/></p>
+        <table class="table">
+          <tr t-foreach="['pb_moi','pb_ky_nang','pb_san_pham','pb_cong_cu','pb_bo_cuc','pb_hinh_thuc']" t-as="k">
+            <td t-out="p._fields[k].string"/><td t-out="int(p[k])/10 if p[k] else '—'"/>
+          </tr>
+        </table>
+        <p>Nhận xét: <span t-field="p.nhan_xet"/></p>
+        <h4 t-if="p.trang_thai=='da_cham'">Điểm phản biện: <span t-field="p.diem_cham"/> / 10</h4>
+        <h4 t-else="">Phiếu chưa xác nhận</h4><p class="text-end">Giảng viên phản biện (ký, ghi rõ họ tên)</p>
+      </div></t>
+    </t>
+  </template>
+  <record id="print_review" model="ir.actions.report">
+    <field name="name">Phiếu phản biện</field><field name="model">quanly.phieuphanbien</field>
+    <field name="report_type">qweb-pdf</field><field name="report_name">quanly_datn.report_review</field>
+    <field name="binding_model_id" ref="model_quanly_phieuphanbien"/>
+  </record>
+</odoo>

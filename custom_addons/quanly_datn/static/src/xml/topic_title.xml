@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="quanly_datn.TopicTitle" t-inherit="web.CharField" t-inherit-mode="primary">
+        <xpath expr="//input" position="attributes">
+            <attribute name="t-on-input">search</attribute>
+            <attribute name="t-on-keydown">navigate</attribute>
+            <attribute name="role">combobox</attribute>
+            <attribute name="aria-label">Tên đề tài</attribute>
+            <attribute name="aria-autocomplete">list</attribute>
+            <attribute name="t-att-aria-expanded">menu.titles.length ? 'true' : 'false'</attribute>
+            <attribute name="t-att-aria-controls">menu.titles.length ? props.id + '_history' : false</attribute>
+            <attribute name="t-att-aria-activedescendant">menu.active >= 0 ? props.id + '_item_' + menu.active : false</attribute>
+        </xpath>
+        <xpath expr="//input" position="after">
+            <div t-if="menu.titles.length" class="datn_history shadow-sm">
+                <div class="datn_history_heading"><i class="fa fa-history me-2"/>Đề tài bạn đã đề xuất</div>
+                <div role="listbox" aria-label="Tên đề tài đã đề xuất" t-att-id="props.id + '_history'">
+                    <div t-foreach="menu.titles" t-as="title" t-key="title" role="option"
+                         t-att-id="props.id + '_item_' + title_index"
+                         t-att-aria-selected="title_index === menu.active ? 'true' : 'false'"
+                         t-on-mousedown.prevent="() => {}" t-on-click="() => this.choose(title)">
+                        <t t-esc="title"/>
+                    </div>
+                </div>
+            </div>
+        </xpath>
+    </t>
+</templates>

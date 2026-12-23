@@ -1,6 +1,3 @@
-from odoo.addons.quanly_datn.erd import ACTIVITY_USERS, PROJECTIONS, _install_projection
-
-
 def migrate(cr, version):
     cr.execute('''SELECT to_regclass('erd."GIANGVIENDOTDOAN"')''')
     if cr.fetchone()[0]:
@@ -38,8 +35,4 @@ ALTER TABLE erd."DETAI" ADD "duyetQuyen" BOOLEAN, ADD "bienBan" TEXT, ADD "gioBa
         INSERT INTO giangviendotdoan (dot_do_an_id,giang_vien_id,han_muc)
         SELECT dot_do_an_id,gvhd_id,greatest(count(*),5) FROM dangky WHERE gvhd_id IS NOT NULL GROUP BY 1,2;
     ''')
-    # The next migration installs the user and activity triggers after changing
-    # the role keys and allowing historical actors to be absent from the ERD.
-    for name, columns in PROJECTIONS.items():
-        if name != 'NGUOIDUNG' and name not in ACTIVITY_USERS:
-            _install_projection(cr, name, columns)
+    # Backfill once in 18.0.4.2.0, after the enum labels match the new projections.

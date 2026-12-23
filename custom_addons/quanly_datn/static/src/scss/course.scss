@@ -1,0 +1,62 @@
+.o_form_view .datn_batch {
+    .datn_heading {
+        margin-bottom: 1.4rem;
+        h1 { font-size: clamp(1.5rem, 2.4vw, 2rem); margin: .35rem 0 0; }
+        .o_field_widget { margin: 0; }
+    }
+    .o_field_datn_students, .o_field_datn_quota { display: block; width: 100%; }
+    .datn_degree, .datn_quota {
+        background: #e9f6f4;
+        color: #115754;
+        border-radius: .55rem;
+        padding: .4rem .8rem;
+        font-weight: 500;
+    }
+    .datn_quota {
+        padding: 1rem 1.25rem;
+        margin: .75rem 0 1rem;
+        b { font-size: 1.15em; margin-left: .5rem; }
+    }
+    .datn_panel {
+        border: 1px solid var(--border-color, #dedde7);
+        border-radius: .65rem;
+        padding: 1.15rem 1.25rem;
+        .o_inner_group { margin-bottom: 0; }
+        .o_field_widget { min-width: 0; }
+        h5 { font-size: 1.05rem; margin-bottom: 1rem; font-weight: 600; }
+        h5 i { color: var(--primary, #71639e); margin-right: .5rem; }
+    }
+    .datn_hint {
+        background: rgba(113, 99, 158, .08);
+        border-radius: .5rem;
+        padding: .75rem 1rem;
+        margin: .9rem 0 1.3rem;
+    }
+    .datn_picker { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; margin: .5rem 0 1rem; }
+}
+.o_form_view .o_field_datn_topic_title {
+    position: relative;
+    display: block;
+    width: 100%;
+    .datn_history {
+        position: absolute;
+        inset: 100% 0 auto;
+        z-index: 20;
+        background: var(--body-bg, #fff);
+        color: var(--body-color, #212529);
+        font-size: 1rem;
+        font-weight: 400;
+        line-height: 1.5;
+        border: 1px solid var(--border-color, #dedde7);
+        border-radius: .5rem;
+        overflow-y: auto;
+        max-height: 40vh;
+        .datn_history_heading { font-size: .92rem; padding: .75rem 1rem .4rem; opacity: .78; }
+        [role="option"] {
+            padding: .6rem 1rem;
+            cursor: pointer;
+            overflow-wrap: anywhere;
+            &:hover, &[aria-selected="true"] { background: rgba(113,99,158,.15); }
+        }
+    }
+}

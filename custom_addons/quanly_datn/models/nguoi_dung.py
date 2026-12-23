@@ -68,8 +68,8 @@ class SinhVien(models.Model):
         initial_password = self.env['ir.config_parameter'].sudo().get_param('quanly_datn.student_initial_password')
         import_password = self.env.context.get('datn_import_initial_password')
         if import_password:
-            if not self.env.user.has_group('quanly_datn.group_datn_ban_chu_nhiem'):
-                raise AccessError(_('Chỉ Ban Chủ nhiệm Khoa được đặt mật khẩu ban đầu khi import.'))
+            if not self.env.su and not self.env.user.has_group('quanly_datn.group_datn_truong_bo_mon'):
+                raise AccessError(_('Chỉ Trưởng bộ môn được đặt mật khẩu ban đầu khi import.'))
             initial_password = import_password
         users = self.env['res.users'].sudo().with_context(active_test=False)
 
@@ -91,7 +91,6 @@ class SinhVien(models.Model):
                     'email': email,
                     'phone': vals.get('sdt'),
                     'password': initial_password or secrets.token_urlsafe(24),
-                    'datn_initial_password': bool(import_password),
                     'groups_id': [(6, 0, groups)],
                 })
                 vals['user_id'] = user.id
@@ -104,13 +103,13 @@ class SinhVien(models.Model):
     @api.model
     def _create_from_roster(self, vals, initial_password):
         self.check_access('create')
-        if not self.env.user.has_group('quanly_datn.group_datn_ban_chu_nhiem'):
-            raise AccessError(_('Chỉ Ban Chủ nhiệm Khoa được tạo sinh viên từ danh sách học phần.'))
+        if not self.env.su and not self.env.user.has_group('quanly_datn.group_datn_truong_bo_mon'):
+            raise AccessError(_('Chỉ Trưởng bộ môn được tạo sinh viên từ danh sách học phần.'))
         return self.with_context(datn_import_initial_password=initial_password,
             no_reset_password=True, mail_create_nosubscribe=True).create(vals)
 
     def write(self, vals):
-        if not self.env.user.has_group('quanly_datn.group_datn_ban_chu_nhiem') and not set(vals).issubset({'sdt'}):
+        if not self.env.su and not self.env.user.has_group('quanly_datn.group_datn_ban_chu_nhiem') and not set(vals).issubset({'sdt'}):
             raise AccessError(_('Sinh viên chỉ được sửa số điện thoại trong hồ sơ.'))
         if 'user_id' in vals and not vals['user_id']:
             raise ValidationError(_('Hồ sơ sinh viên phải có tài khoản liên kết.'))
@@ -195,6 +194,35 @@ class GiangVien(models.Model):
         string='Mật khẩu ban đầu', store=False, copy=False,
         groups='quanly_datn.group_datn_ban_chu_nhiem',
     )
+    is_department_head = fields.Boolean('Trưởng bộ môn', compute='_compute_responsibilities', groups='quanly_datn.group_datn_ban_chu_nhiem')
+    is_faculty_lead = fields.Boolean('Lãnh đạo khoa', compute='_compute_responsibilities', groups='quanly_datn.group_datn_ban_chu_nhiem')
+
+    @api.depends('user_id.groups_id')
+    def _compute_responsibilities(self):
+        for profile in self:
+            groups = profile.sudo().user_id.groups_id
+            profile.is_department_head = self.env.ref('quanly_datn.group_datn_truong_bo_mon') in groups
+            profile.is_faculty_lead = self.env.ref('quanly_datn.group_datn_lanh_dao_khoa') in groups
+
+    def _toggle_responsibility(self, xmlid):
+        self.ensure_one()
+        self.check_access('write')
+        user = self.sudo().user_id
+        if (not self.env.user.has_group('quanly_datn.group_datn_ban_chu_nhiem') or not user
+                or user.id == self.env.uid or user.has_group('base.group_system')
+                or user.has_group('quanly_datn.group_datn_ban_chu_nhiem') or not user.has_group('quanly_datn.group_datn_giang_vien')):
+            raise AccessError(_('Admin chỉ được phân công cho tài khoản giảng viên khác.'))
+        group = self.env.ref(xmlid)
+        command = fields.Command.unlink if group in user.groups_id else fields.Command.link
+        user.write({'groups_id': [command(group.id), fields.Command.link(self.env.ref('quanly_datn.group_datn_giang_vien').id)]})
+        return {'type': 'ir.actions.client', 'tag': 'reload'}
+
+    def action_toggle_head(self):
+        return self._toggle_responsibility('quanly_datn.group_datn_truong_bo_mon')
+
+    def action_toggle_lead(self):
+        return self._toggle_responsibility('quanly_datn.group_datn_lanh_dao_khoa')
+
     is_datn_admin = fields.Boolean('Kiêm Admin', compute='_compute_admin', groups='base.group_system')
 
     @api.depends('user_id.groups_id')
@@ -251,8 +279,8 @@ class GiangVien(models.Model):
 
         for vals in vals_list:
             password = vals.pop('mat_khau_ban_dau', False)
-            if password and (not isinstance(password, str) or len(password.strip()) < 8):
-                raise ValidationError(_('Mật khẩu ban đầu của giảng viên cần ít nhất 8 ký tự.'))
+            if password and (not isinstance(password, str) or not password.strip()):
+                raise ValidationError(_('Mật khẩu của giảng viên không được chỉ chứa khoảng trắng.'))
             if password and (vals.get('user_id') or self.env.context.get('default_user_id')):
                 raise ValidationError(_('Không đổi mật khẩu khi liên kết tài khoản đã có.'))
             login = users._datn_login_from_code(vals.get('ma_gv') or self.env.context.get('default_ma_gv'))

@@ -9,31 +9,45 @@
 
 ---
 
-## 1. Quy trình từ phiên bản 18.0.4.0.0
+## 1. Quy trình từ phiên bản 18.0.6.0.0
 
 Mở [Tổng quan](http://localhost:8069/odoo/quan-ly-do-an). Mỗi tài khoản thấy các việc phù hợp với phân công, sắp theo hạn gần nhất. Giờ trên Tổng quan và trong thông báo lịch bảo vệ là giờ Việt Nam. Đặt múi giờ tài khoản Odoo thành Asia/Ho_Chi_Minh để các trường ngày giờ trên form hiển thị cùng múi giờ.
 
+### Mã đợt đồ án
+
+Một học kỳ có một đợt chung. Đợt HK2 năm học 2026 - 2027 có mã `2627-2`. Kỳ hè dùng `H`. Năm học, học kỳ và mã đợt cố định sau khi lưu. Đợt dùng chung GVHD, ngân hàng đề tài, lịch, mốc báo cáo và hội đồng. Mỗi đăng ký mang mã **5505141 · Cử nhân · 10 tín chỉ** hoặc **5505323 · Kỹ sư · 12 tín chỉ**.
+
 ### Chuẩn bị và đăng ký
 
-1. Admin quản lý chung nghiệp vụ Khoa và Bộ môn. Người quản trị hệ thống có thể cấp quyền Admin trên hồ sơ giảng viên đã lưu. Một giảng viên dùng cùng tài khoản khi hướng dẫn, chấm thi hoặc quản lý.
-2. Bấm **Tạo đợt**, nhập năm học, học kỳ, mã học phần và ngày bắt đầu. Ví dụ hệ thống đặt tên **ĐATN HK1 2026 - 2027**. Hai ngày bảo vệ có thể điền sau.
-3. Thêm GVHD và hạn mức tại tab **Giảng viên hướng dẫn**. Sau khi lưu, GVHD nhận thông báo. Tại Tổng quan, GVHD mở **Đề xuất đề tài cho ngân hàng**, nhập tên và mô tả. Admin duyệt hoặc phản hồi yêu cầu sửa.
-4. Khai báo lớp trong danh mục. Tại tab **Sinh viên**, chọn **Nhập từ Excel** và [tải mẫu](custom_addons/quanly_datn/static/templates/danh_sach_sinh_vien.xlsx). Nhập từ dòng 8 theo thứ tự mã sinh viên, họ tên, ngày tháng năm sinh, lớp sinh hoạt, email sinh viên. Giữ mã dạng văn bản. Email trống được điền theo MSSV@sv.ute.udn.vn. Đặt mật khẩu ban đầu ít nhất 8 ký tự và kiểm tra trước khi xác nhận. Tài khoản mới đổi mật khẩu khi vào giao diện lần đầu. Tài khoản cũ giữ mật khẩu.
-5. Đặt hạn và **Mở chọn đề tài**. Sinh viên chọn hoặc đổi đề tài GVHD còn trống trước hạn, theo chuyên ngành và hạn mức. Đề tài được giao ngay. Với đề xuất riêng của sinh viên, Admin chọn GVHD và duyệt trong cùng thao tác. Khi cần sửa, nhập lý do trước khi trả lại.
+1. **Admin** mở **Tổ chức & người dùng → Năm học → Mới**, nhập năm bắt đầu. Hệ thống gợi ý năm kết thúc kế tiếp. Tại **Hồ sơ Giảng viên**, lưu hồ sơ rồi cấp quyền **Trưởng bộ môn** hoặc **Lãnh đạo khoa**. Người được cấp quyền vẫn có thể hướng dẫn, đề xuất và chấm khi được phân công.
+2. **Trưởng bộ môn** bấm **Tạo đợt**, chọn năm học, học kỳ và ngày bắt đầu. Có thể bổ sung thời gian bảo vệ sau.
+3. Tích chọn GVHD trong đợt. Tại tab **Sinh viên**, chọn **Nhập từ Excel** hoặc **Thêm sinh viên có sẵn**. Chọn **Tất cả**, **Cử nhân** hoặc **Kỹ sư** để xem danh sách tương ứng.
+   - Khi thêm hồ sơ có sẵn, chọn học phần rồi tích các sinh viên cần thêm.
+   - [Mẫu Excel](custom_addons/quanly_datn/static/templates/danh_sach_hoc_phan.xlsx) gồm MSSV, họ tên, ngày sinh, lớp, email và mã học phần. Nếu danh sách chỉ có một hệ và thiếu cột mã hoặc có ô mã trống, chọn **Cử nhân** hoặc **Kỹ sư** cho cả danh sách. Với cả hai hệ, chọn **Đọc mã từ Excel** và điền mã từng dòng hoặc tách thành hai file.
+   - Tài khoản mới dùng MSSV và mật khẩu được cấp. Hồ sơ có sẵn giữ nguyên mật khẩu. Dòng trùng cùng học phần được bỏ qua. Nếu mã trong file khác hệ đã chọn, cùng MSSV có dữ liệu khác nhau hoặc đăng ký hai hệ, sửa lỗi và kiểm tra lại trước khi xác nhận.
+4. Bấm **Tính lại** rồi **Áp dụng hạn mức** sau khi thay đổi danh sách. Với 108 sinh viên và 10 GVHD, mức bình quân là 10,8. Làm tròn xuống và cộng trừ 2 cho khoảng 8–12 đề tài. Mức tối thiểu không âm. Tối đa 12 sinh viên cho mỗi GVHD, gồm cả suất đang giữ. GVHD có thể dùng tên đề tài cũ của mình ở đợt khác. Khi lưu, đề tài vào ngân hàng ngay.
+5. Đặt hạn và **Mở chọn đề tài** khi đủ đề tài khả dụng. Trưởng bộ môn có thể nhắc riêng GVHD dưới mức tối thiểu. Sinh viên chọn GVHD, sau đó chọn đề tài còn trống để nhận ngay hoặc chọn **Sinh viên tự đề xuất đề tài**. Đề xuất riêng giữ một suất trong lúc chờ duyệt hoặc chỉnh sửa. Trưởng bộ môn có thể đổi GVHD khi duyệt. Từ chối sẽ trả suất.
 6. Qua hạn, server khóa đăng ký ngay. Tác vụ định kỳ mỗi phút phân ngẫu nhiên đề tài trống, giữ lại các đề xuất đang xét. Khi thiếu đề tài, bổ sung nguồn hoặc tăng hạn mức rồi bấm **Phân đề tài còn trống**. Có thể gia hạn khi còn ở bước đăng ký. Sau hạn và khi đã giao đủ, bấm **Bắt đầu thực hiện**.
 
 ### Báo cáo, bảo vệ và lưu chiểu
 
-- Admin tạo từng mốc tại **Tạo mốc báo cáo**. PL02, PL03, ERD, slide và quyển cuối đều dùng chung mốc. Chọn người duyệt, thời gian nhận, bản mềm, bản cứng, cho phép nộp trễ và bắt buộc để xét bảo vệ. Chỉ một mốc được đánh dấu là quyển cuối.
+- Trưởng bộ môn tạo từng mốc tại **Tạo mốc báo cáo**. PL02, PL03, ERD, slide và quyển cuối đều dùng chung mốc. Chọn người duyệt, thời gian nhận, bản mềm, bản cứng, cho phép nộp trễ và bắt buộc để xét bảo vệ. Chỉ một mốc được đánh dấu là quyển cuối.
 - Sinh viên có thể nộp nhiều tệp, lưu nháp, thu hồi khi đủ điều kiện và sửa theo phiên bản. Với bản cứng, sinh viên gửi bài trên hệ thống, đến Khoa nộp và ký tên. Admin in danh sách từ mốc và xác nhận nhận bản cứng từng bài hoặc theo nhóm. Mốc yêu cầu bản cứng chỉ được đánh giá đạt sau khi Admin xác nhận.
 - Khi các mốc bắt buộc và quyển cuối đạt, sinh viên gửi yêu cầu. GVHD nhập điểm, nhận xét và quyết định bảo vệ. Sau khi đồng ý, không có vòng từ chối khác.
-- Admin lập hội đồng 3 hoặc 5 thành viên, gồm một Chủ tịch, một Thư ký và các Ủy viên. Tất cả cùng phản biện. Tránh trùng phòng, trùng lịch hoặc GVHD chấm chính sinh viên mình. Admin phân đề tài, có thể đặt giờ riêng trên đề tài, chốt lịch, chuyển đợt sang bảo vệ rồi tạo phiếu.
-- Mỗi thành viên xác nhận phiếu cá nhân theo 7 tiêu chí. Khi chênh hơn 2 điểm, Chủ tịch hoặc Admin mở lại phiếu để thống nhất. Thư ký ghi biên bản và một điểm quyển chung. Chủ tịch xác nhận điểm quyển. Điểm tổng kết bằng **(GVHD + trung bình phiếu cá nhân + điểm quyển) / 3**, làm tròn một chữ số sau phép tính cuối.
-- Chủ tịch chốt kết quả, Admin công bố. Sinh viên đạt nộp lưu chiểu, GVHD duyệt nội dung, Admin xác nhận. Admin chuyển đợt sang lưu chiểu và kết thúc khi mọi hồ sơ đã được xử lý. Xuất Excel từ form đợt. Có thể in phiếu cá nhân và danh sách ký nhận từ menu In của bản ghi tương ứng.
+- **Trưởng bộ môn** vào **Hội đồng → Mới → Thành viên hội đồng**, bấm **Chọn giảng viên**, tích chọn nhiều người rồi xác nhận. Chọn một Chủ tịch, một Thư ký và các Ủy viên. Tổng số thành viên là 3 hoặc 5.
+- Khi có người ngoài trường, tích **Mời đại diện doanh nghiệp** và chọn người đã có hoặc nhập thông tin người mới. Khách mời chiếm một vị trí Ủy viên trong tổng số 3 hoặc 5 người. Tài khoản mới được tạo khi lưu hội đồng. Bỏ tích trước khi lưu sẽ hủy lời mời. Xóa một thành viên đã lưu chỉ gỡ họ khỏi hội đồng này. **Admin** quản lý tài khoản từ lối tắt **Doanh nghiệp**. Khách xem lịch, tải báo cáo cuối đã duyệt và chấm phiếu hội đồng cho đề tài được phân công.
+- Thêm đề tài vào hội đồng sau khi chọn đủ thành viên. GVHD của bất kỳ đề tài nào trong hội đồng đều không được tham gia hội đồng đó. Trong **Đề tài và phản biện**, chọn một giảng viên nội bộ của hội đồng cho từng đề tài hoặc bấm **Phân công GVPB tự động**. Hệ thống giữ các lựa chọn thủ công và ưu tiên người đang có ít đề tài nhất.
+- Hạn mức phản biện mỗi người bằng số đề tài cần phản biện của hội đồng chia lấy phần nguyên cho số giảng viên nội bộ, cộng trừ mức chênh lệch (mặc định 2). Cận dưới tối thiểu bằng 0. Trưởng bộ môn điều chỉnh chênh lệch khi còn dự thảo. Trước khi chốt lịch, mỗi đề tài phải có GVPB và từng giảng viên phải nằm trong hạn mức.
+- Lãnh đạo khoa duyệt hội đồng và chốt lịch. Khi mở chấm, mỗi thành viên xác nhận một phiếu hội đồng theo 7 tiêu chí. Nếu điểm giữa các thành viên chênh hơn 2, Chủ tịch hoặc Trưởng bộ môn mở lại phiếu để thống nhất. Thư ký ghi biên bản.
+- **GVPB** chấm thêm một phiếu riêng trong **Tổng quan → Phản biện của tôi**. Phiếu có 6 tiêu chí với điểm tối đa lần lượt là 1, 2, 3, 1, 2 và 1. Điểm tổng kết bằng **(trung bình phiếu hội đồng + điểm GVHD + điểm GVPB) / 3**. Hệ thống chỉ làm tròn một chữ số thập phân sau phép tính cuối. Ví dụ 8, 9 và 7,5 cho kết quả 8,2.
+- Các kết quả đã khóa trước nâng cấp giữ điểm quyển lịch sử. Đề tài chưa khóa trong hội đồng đã chốt lịch được phân GVPB theo vòng, bắt đầu từ mã giảng viên nhỏ nhất. Nếu hội đồng đang chấm, hệ thống tạo phiếu phản biện trống.
+- Chủ tịch chốt kết quả, Lãnh đạo khoa công bố. Sinh viên đạt nộp lưu chiểu, GVHD duyệt nội dung, Admin xác nhận. Trưởng bộ môn chuyển đợt sang lưu chiểu. Lãnh đạo khoa kết thúc khi mọi hồ sơ đã được xử lý. Xuất Excel từ form đợt. Có thể in phiếu cá nhân và danh sách ký nhận từ menu In của bản ghi tương ứng.
+
+Trong đợt đã kết thúc, Trưởng bộ môn mở tab **Sinh viên** để xem điểm tổng kết và xếp loại ở cột **Kết quả**. Bấm vào dòng sinh viên để xem ba điểm thành phần đã công bố cho đợt đó. Bấm **Đóng** để quay lại danh sách với bộ lọc hiện tại, hoặc chọn **Hồ sơ đăng ký** để xem chi tiết đăng ký.
 
 ### Cài đặt và kiểm thử
 
-Dự án dùng Odoo 18, PostgreSQL 16 và một database `datn_db`. Từ phiên bản 18.0.4.1.0, schema `erd` chỉ hiển thị tài khoản đồ án theo ba vai trò Quản trị viên, Giảng viên và Sinh viên. Xem [sơ đồ và truy vấn kiểm tra](database/README.md). Để nâng cấp từ 18.0.3.1.0 hoặc 18.0.4.0.0, sao lưu database và filestore, dừng web, chạy cập nhật rồi khởi động lại.
+Dự án dùng Odoo 18, PostgreSQL 16 và một database `datn_db`. Schema `erd` hiển thị tài khoản đồ án theo sáu vai trò Admin, Lãnh đạo khoa, Trưởng bộ môn, Giảng viên, Sinh viên và Đại diện doanh nghiệp. Từ 18.0.4.2.0, học vị, trạng thái, vai trò hội đồng và xếp loại dùng nhãn tiếng Việt. Từ 18.0.4.4.0, `SINHVIEN` và `GIANGVIEN` trong `erd` dùng `maSV` và `maGV` làm khóa chính. Odoo vẫn dùng ID nội bộ trong `public`. Xem [sơ đồ và truy vấn kiểm tra](database/README.md). Phiên bản 18.0.4.3.0 cho phép đăng nhập ngay với mật khẩu được cấp. Khi nâng cấp, sao lưu database và filestore, dừng web, chạy cập nhật rồi khởi động lại.
 
 ```powershell
 docker compose stop web
@@ -55,15 +69,14 @@ Cài mới trên database trống dùng `-i quanly_datn --without-demo=all`. Ki�
 
 ## 1. GIỚI THIỆU HỆ THỐNG
 
-Hệ thống cho phép số hóa toàn diện quy trình quản lý đồ án tốt nghiệp tại Khoa Công nghệ số:
-* **Ban Chủ nhiệm Khoa & Bộ môn:** Khoa nhập danh sách, chỉ định Trưởng bộ môn, duyệt đề xuất và giao đề tài. Trưởng bộ môn phân GVHD trước khi chọn đề tài, duyệt hồ sơ và phân công phản biện.
-* **Giảng viên hướng dẫn:** Theo dõi tiến độ định kỳ, xem và nhận xét báo cáo của sinh viên, chấm điểm và xác nhận điều kiện bảo vệ.
-* **Hội đồng chấm thi:** Xem báo cáo đề tài được phân công, nhập và xác nhận phiếu của mình; hệ thống tự tính điểm trung bình và tổng kết.
-* **Sinh viên:** Xem đợt có tên trong danh sách, chọn hoặc đề xuất đề tài, nộp báo cáo định kỳ, trao đổi với GVHD và nộp báo cáo đã chỉnh sửa để lưu chiểu.
+Khoa Công nghệ số tổ chức một đợt đồ án mỗi học kỳ. Mỗi tài khoản thấy các tác vụ theo quyền được cấp.
 
-Trưởng bộ môn phân công phản biện thủ công. PL02 và PL03 được đính kèm. PL08 và PL09 được nhập trực tuyến. Chưa có chức năng xuất biểu mẫu PDF QWeb.
-
----
+* **Admin** quản lý năm học, tài khoản, phân quyền và xác nhận bản cứng.
+* **Trưởng bộ môn** tạo đợt chung, nhập sinh viên, phân công GVHD, áp dụng hạn mức, mở chọn đề tài, xét đề xuất sinh viên, lập mốc báo cáo và hội đồng.
+* **Lãnh đạo khoa** chốt lịch, xác nhận kết quả hội đồng và kết thúc đợt.
+* **Giảng viên hướng dẫn** đưa đề tài vào ngân hàng, theo dõi tiến độ, chấm điểm và xét điều kiện bảo vệ.
+* **Thành viên hội đồng** chấm khi bảo vệ và thống nhất điểm quyển báo cáo.
+* **Sinh viên** chọn giảng viên, chọn hoặc đề xuất đề tài, nộp báo cáo và lưu chiểu.
 
 ## 2. KIẾN TRÚC THƯ MỤC DỰ ÁN
 
@@ -188,27 +201,7 @@ Mã sinh viên, mã giảng viên, mã lớp và mã chuyên ngành dùng mã tr
 
 Sinh viên nhập mã sinh viên, giảng viên nhập mã giảng viên; Admin dùng tên đăng nhập hiện tại. Khi mở địa chỉ gốc, các vai trò vào **Tổng quan → Công việc của tôi** của module Quản Lý Đồ Án. Màn hình có số lượng cần xử lý, việc cần làm, đợt liên quan và 12 thông báo gần nhất theo quyền; tự làm mới mỗi 30 giây khi đang mở. Đường dẫn trực tiếp vẫn mở đúng bản ghi hoặc ứng dụng được yêu cầu.
 
-Đăng ký lớp học phần thực hiện trên cổng của trường. Sau khi chốt danh sách, BCN tạo đợt, bấm **Thêm sinh viên tham gia** và chọn các sinh viên đã đăng ký học phần. Chỉ sinh viên có tên trong danh sách Khoa đã thêm mới thấy đợt trong **Đợt đồ án của tôi**. Tạo hồ sơ ở **Tổ Chức & Người Dùng → Sinh viên / Giảng viên** để Odoo tạo tài khoản theo mã hồ sơ. Email dùng để liên hệ. Cơ sở dữ liệu demo có thể cấu hình mật khẩu tạm chung cho sinh viên qua tham số quản trị `quanly_datn.student_initial_password`. Khi tham số để trống, Odoo tạo mật khẩu ngẫu nhiên và quản trị viên đặt lại trước khi bàn giao. Có thể dùng hồ sơ đã có khi sinh viên tham gia đợt khác.
-
-Từ `18.0.1.23.0`, bước tạo đợt và tiếp nhận danh sách học phần từ Excel thực hiện như sau:
-
-1. Tạo đợt, nhập **Năm học** theo dạng `2026 - 2027` và chọn học kỳ. Tên tự thành **ĐATN HK1 2026 - 2027** hoặc học kỳ tương ứng, không nhập tay. Lưu đợt rồi bấm **Import sinh viên từ Excel**. Tên các đợt đã có trước nâng cấp được giữ nguyên.
-2. Dùng file `.xlsx`/`.xls` có năm cột **Mã sinh viên, Họ tên, Email, Ngày bắt đầu, Mã học phần**. Email theo `MSSV@sv.ute.udn.vn`, ô email trống được tự điền. Ngày nhận kiểu Date của Excel, `dd/mm/yyyy`, `dd-mm-yyyy` hoặc `yyyy-mm-dd`; các dòng phải có cùng ngày bắt đầu và mã học phần. Có **Tải file mẫu** ngay trong cửa sổ; mẫu không có sinh viên mẫu, nhập từ dòng 8. Mã sinh viên/mã học phần giữ dạng Text để bảo toàn số 0 đầu. Mỗi file tối đa 500 sinh viên và 5 MB; nếu có nhiều sheet danh sách, nhập tên sheet cần dùng.
-3. Tải file, chọn mật khẩu ban đầu cho tài khoản mới (mặc định theo cấu hình, hoặc `123456` khi chưa cấu hình), rồi **Kiểm tra dữ liệu**. Xem từng dòng: tạo mới, dùng tài khoản hiện có, đã có trong đợt hoặc cần sửa. Bước này chưa tạo hồ sơ/tài khoản.
-4. Bấm **Xác nhận import** khi không còn lỗi. Hệ thống ghi ngày bắt đầu/mã học phần vào đợt, tạo hồ sơ/tài khoản mới với tên đăng nhập là MSSV, vai trò Sinh viên và thêm vào danh sách. Hồ sơ đã có được đối chiếu họ tên/email; lớp hiện tại và mật khẩu được giữ nguyên nếu không có cột lớp trong file. Sinh viên đã thuộc đợt được bỏ qua, nên import lại không tạo trùng.
-5. Xem kết quả và bấm **Mở danh sách sinh viên**. Sinh viên mới đăng nhập bằng MSSV và mật khẩu vừa chọn, thấy đúng đợt được thêm. Lớp sinh hoạt và chuyên ngành là thông tin tùy chọn, có thể bổ sung sau; bước tiếp nhận không tạo lớp/chuyên ngành giả. File vẫn có thể bổ sung cột Lớp sinh hoạt hoặc Số điện thoại khi đã có thông tin.
-
-Nếu có lỗi dữ liệu, không import một phần danh sách. Sửa đúng dòng được báo rồi tải lại. Nếu cung cấp cột lớp, lớp phải tồn tại trong danh mục. Nếu việc tạo tài khoản hoặc thêm danh sách gặp lỗi, toàn bộ lần import được hoàn tác, gồm cả ngày bắt đầu/mã học phần. SV/GV không có quyền import. Không cho import khi đợt đã bắt đầu thực hiện.
-
-Từ `18.0.1.21.0`, bộ đọc cũng nhận file `.xlsx` hợp lệ không có thẻ kích thước sheet; giới hạn dòng/cột được kiểm tra trong lúc đọc để giữ cùng giới hạn nhập liệu.
-
-### Phân công và giao đề tài từ phiên bản 18.0.3.0.0
-
-1. Khoa tạo hồ sơ giảng viên, nhập mật khẩu ban đầu cho tài khoản mới hoặc liên kết tài khoản đã có. Khoa chọn **Trưởng bộ môn** trên đợt và nhập danh sách sinh viên từ Excel.
-2. Trưởng bộ môn vào **Đợt Đồ Án → Phân công và hồ sơ**, mở từng dòng, chọn GVHD rồi lưu. Kiểm tra hạn mức theo đợt và chuyên ngành nếu sinh viên đã có lớp.
-3. GVHD gửi đề xuất, Khoa duyệt ngân hàng và **Mở chọn đề tài**. SV vào **Đợt đồ án của tôi**, chọn đề tài do GVHD của mình đề xuất hoặc tự đề xuất và chờ Khoa duyệt.
-4. Trong tuần đầu, SV tải đề cương PL02 lên hồ sơ. GVHD tải nhiệm vụ PL03 lên và bấm **Gửi Bộ môn duyệt**. Trưởng bộ môn chọn **Bộ môn duyệt hồ sơ** hoặc **Trả lại hồ sơ**. Khoa mở **Sinh viên tham gia** và **Giao đề tài**. Đề tài đã giao được tạo tự động. Nếu có nhiều sinh viên chọn cùng một đề tài, người chưa được giao cần chọn lại.
-5. Sau khi giao đủ, Khoa bấm **Bắt đầu thực hiện**. Bấm **Tạo mốc tuần 7, 14, 15** nếu đã có ngày bắt đầu và chưa cấu hình mốc. Kiểm tra hạn trên lịch đào tạo rồi điều chỉnh khi cần. Nếu tạo thủ công, nhớ đánh dấu mốc bản cuối.
+Kiểm tra danh sách chung và hai bộ lọc **Cử nhân**, **Kỹ sư**. Import lại cùng file và đối chiếu số dòng bỏ qua. Thử đăng ký một đề tài bằng hai sinh viên khác nhau. Chỉ người đăng ký thành công trước được nhận đề tài. Xem thêm [kịch bản kiểm thử](DANH_SACH_TEST_CASE.md).
 
 Từ `18.0.1.17.0`, báo cáo có luồng **Bản nháp → Nộp báo cáo → GVHD đánh giá → Sửa và nộp lại**:
 

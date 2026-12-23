@@ -176,7 +176,7 @@ class DotBaoCao(models.Model):
     def _notify_report_periods(self, updated=False):
         """Use the existing official announcement/receipt flow, attributed to staff."""
         sender = self.env.user
-        if self.env.su and not sender.has_group('quanly_datn.group_datn_ban_chu_nhiem'):
+        if not sender.has_group('quanly_datn.group_datn_ban_chu_nhiem'):
             sender = self.env.ref('base.user_admin')
         announcements = self.env['quanly.thongbao'].with_user(sender)
         for period in self:

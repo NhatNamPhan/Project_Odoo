@@ -11,6 +11,26 @@
                 </header>
                 <div t-if="state.loading" class="datn_empty" role="status">Đang tải công việc…</div>
                 <div t-elif="state.error" class="alert alert-warning">Chưa tải được công việc. Bấm Làm mới để thử lại.</div>
+                <t t-elif="state.data and state.data.invitations">
+                    <div t-if="!state.data.invitations.length" class="datn_empty">Chưa có lịch hội đồng được duyệt. Lịch và tài liệu sẽ xuất hiện sau khi Khoa chốt lịch.</div>
+                    <section class="datn_panel mb-4" t-foreach="state.data.invitations" t-as="inv" t-key="inv.id">
+                        <div class="datn_panel_heading">
+                            <h2 t-esc="inv.name"/>
+                            <span><t t-esc="inv.room"/> · <t t-esc="inv.start"/> (giờ Việt Nam)</span>
+                        </div>
+                        <div t-foreach="inv.topics" t-as="t" t-key="t.id" class="p-3 border-top d-flex gap-3 align-items-center flex-wrap">
+                            <div class="flex-grow-1">
+                                <div class="fw-bold text-break" t-esc="t.name"/>
+                                <div class="text-muted"><t t-esc="t.student"/> · <t t-esc="t.time"/></div>
+                                <a t-foreach="t.files" t-as="f" t-key="f.url" t-att-href="f.url" class="d-block mt-1">
+                                    <i class="fa fa-download me-1" aria-hidden="true"/><t t-esc="f.name"/>
+                                </a>
+                            </div>
+                            <button t-if="t.paper" class="btn btn-primary" t-on-click="() => this.gradeGuest(t)">Chấm hội đồng</button>
+                            <span t-else="" class="datn_status" t-esc="t.result"/>
+                        </div>
+                    </section>
+                </t>
                 <t t-elif="state.data">
                     <nav class="datn_shortcuts" aria-label="Truy cập nhanh">
                         <button t-foreach="state.data.links || []" t-as="link" t-key="link.label" t-on-click="() => this.open(link)" t-att-disabled="state.busy">
@@ -32,7 +52,7 @@
                         <div class="datn_panel_heading"><h2>Công việc cần xử lý</h2><span>Ưu tiên hạn gần nhất · Giờ Việt Nam</span></div>
                         <div t-if="!state.data.tasks.length" class="datn_empty"><i class="fa fa-check-circle-o d-block fs-1 mb-2" aria-hidden="true"/>
                             <strong>Không có việc đang chờ</strong>
-                            <p class="mt-2 mb-0" t-if="state.data.role === 'bcn' and !state.data.batches.length">Chọn Tạo đợt để bắt đầu, sau đó thêm GVHD và nhập danh sách sinh viên.</p>
+                            <p class="mt-2 mb-0" t-if="state.data.role === 'tbm' and !state.data.semesters.length">Chọn Tạo đợt để bắt đầu, sau đó thêm GVHD và nhập danh sách sinh viên.</p>
                             <p class="mt-2 mb-0" t-else="">Xem đợt đồ án hoặc thông báo để theo dõi kế hoạch.</p></div>
                         <div t-else="" class="table-responsive"><table class="table datn_task_table"><thead><tr><th>Công việc</th><th>Đợt đồ án</th><th>Thời hạn</th><th>Trạng thái</th><th/></tr></thead>
                             <tbody><tr t-foreach="state.data.tasks" t-as="task" t-key="task.key">
@@ -43,10 +63,23 @@
                         </table></div>
                     </section>
                     <section t-elif="state.tab === 'batches'" class="datn_batch_grid">
-                        <div t-if="!state.data.batches.length" class="datn_empty">Bạn chưa được phân vào đợt đồ án nào.</div>
-                        <article t-foreach="state.data.batches" t-as="batch" t-key="batch.id" class="datn_batch_card">
-                            <div class="datn_eyebrow" t-esc="batch.code"/><h2 t-esc="batch.name"/><p><span class="datn_status" t-esc="batch.state"/></p>
-                            <button class="btn btn-outline-primary" t-on-click="() => this.open(batch)" t-att-disabled="state.busy">Mở đợt đồ án</button>
+                        <div t-if="!state.data.semesters.length" class="datn_empty">Bạn chưa được phân vào đợt đồ án nào.</div>
+                        <article t-foreach="state.data.semesters" t-as="b" t-key="b.key" class="datn_batch_card">
+                            <h2><i class="fa fa-calendar-o" aria-hidden="true"/><t t-esc="b.name"/></h2>
+                            <button class="datn_course_link flex-grow-1" t-on-click="() => this.open(b)" t-att-disabled="state.busy">
+                                <span class="datn_course_top">
+                                    <strong t-esc="b.code"/><span class="datn_status" t-att-data-stage="b.stage" t-esc="b.state"/>
+                                </span>
+                                <span t-if="b.course" class="datn_course_info" t-esc="b.course"/>
+                                <t t-if="b.summary">
+                                    <span class="datn_course_counts my-2">
+                                        <span>Cử nhân <b t-esc="b.summary.bachelor"/></span>
+                                        <span>Kỹ sư <b t-esc="b.summary.total - b.summary.bachelor"/></span>
+                                    </span>
+                                    <span class="datn_course_info"><t t-esc="b.summary.total"/> sinh viên · <t t-esc="b.summary.guides"/> GVHD</span>
+                                </t>
+                                <span class="datn_course_bottom"><span class="datn_course_open">Mở đợt đồ án <i class="fa fa-arrow-right" aria-hidden="true"/></span></span>
+                            </button>
                         </article>
                     </section>
                     <section t-else="" class="datn_panel">
@@ -60,5 +93,115 @@
                 </t>
             </div>
         </div>
+    </t>
+    <t t-name="quanly_datn.GuestScore">
+        <Dialog title="'Phiếu chấm hội đồng'" size="'md'">
+            <h4 t-esc="props.topic.name"/><p t-esc="props.topic.student"/>
+            <fieldset t-att-disabled="state.busy">
+                <div t-foreach="props.rubric" t-as="c" t-key="c.key" class="row g-2 mb-2 align-items-center">
+                    <label class="col-8" t-att-for="c.key" t-esc="c.string"/>
+                    <div class="col-4"><select class="form-select" t-att-id="c.key" t-model="state.marks[c.key]">
+                        <option value="">Chọn điểm</option>
+                        <option t-foreach="c.selection" t-as="opt" t-key="opt[0]" t-att-value="opt[0]" t-esc="opt[1]"/>
+                    </select></div>
+                </div>
+                <label class="form-label" for="guest-note">Nhận xét</label>
+                <textarea rows="3" class="form-control" id="guest-note" t-model="state.note"/>
+            </fieldset>
+            <div t-if="complete" class="alert alert-info mt-3">Tổng điểm <strong t-esc="total.toFixed(1)"/> / 10. Phiếu sẽ khóa khi xác nhận.</div>
+            <div t-if="state.error" class="alert alert-danger mt-2" role="alert" t-esc="state.error"/>
+            <t t-set-slot="footer">
+                <button class="btn btn-primary" t-att-disabled="!complete || state.busy" t-on-click="submit">Xác nhận điểm</button>
+                <button class="btn btn-secondary" t-on-click="props.close" t-att-disabled="state.busy">Đóng</button>
+            </t>
+        </Dialog>
+    </t>
+    <t t-name="quanly_datn.BatchQuota">
+        <t t-set="q" t-value="data"/>
+        <div t-if="props.record.model.root !== props.record" class="text-nowrap">
+            <t t-esc="q.total"/> SV · <t t-esc="q.guides"/> GVHD
+        </div>
+        <div t-else="" class="datn_quota">
+            <div class="d-flex flex-wrap gap-4">
+                <span>Sinh viên <b t-esc="q.total"/></span><span>GVHD <b t-esc="q.guides"/></span>
+                <span>Khoảng đề xuất mỗi GVHD <b t-if="q.guides"><t t-esc="q.min"/> – <t t-esc="q.max"/></b><b t-else="">—</b></span>
+            </div>
+            <div t-if="['chuan_bi','dang_dang_ky'].includes(props.record.data.trang_thai)" role="status">
+                <div t-if="q.stale and q.total" class="mt-2">Số liệu đã thay đổi. Bấm Áp dụng hạn mức để cập nhật cho toàn đợt.</div>
+                <div t-if="q.short" class="text-danger mt-2">Thiếu <t t-esc="q.short"/> đề tài có GVHD còn suất.</div>
+                <div t-if="q.below" class="text-warning mt-2"><t t-esc="q.below"/> GVHD chưa đạt số đề tài tối thiểu.</div>
+            </div>
+        </div>
+    </t>
+    <t t-name="quanly_datn.BatchStudents">
+        <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+            <button t-foreach="filters" t-as="f" t-key="f[0]" type="button"
+                    t-att-class="state.course === f[0] ? 'btn btn-primary' : 'btn btn-secondary'"
+                    t-att-aria-pressed="state.course === f[0] ? 'true' : 'false'"
+                    t-on-click="() => this.state.course = f[0]"><t t-esc="f[1]"/> (<t t-esc="f[2]"/>)</button>
+            <input type="search" class="form-control ms-auto" style="max-width:22rem" placeholder="Tìm MSSV, họ tên, lớp hoặc GVHD" aria-label="Tìm sinh viên" t-model="state.query"/>
+        </div>
+        <div class="table-responsive" style="max-height:58vh">
+            <table class="table table-hover align-middle">
+                <thead class="sticky-top"><tr><th>MSSV</th><th>Sinh viên</th><th>Lớp</th><th>Học phần</th><th t-esc="closed ? 'Kết quả' : 'Trạng thái'"/><th>Đề tài</th><th>GVHD</th></tr></thead>
+                <tbody>
+                    <tr t-foreach="filtered" t-as="r" t-key="r.id" t-att-class="closed ? 'cursor-pointer' : ''"
+                        t-att-title="closed ? 'Xem bảng điểm của ' + r.name : false"
+                        t-on-click="() => closed &amp;&amp; this.open(r)">
+                        <td><button type="button" class="btn btn-link p-0" t-on-click.stop="() => this.open(r)"
+                                    t-att-aria-label="closed ? 'Xem bảng điểm ' + r.name + ' · ' + r.code : r.code" t-esc="r.code"/></td>
+                        <td class="text-nowrap" t-esc="r.name"/><td t-esc="r.group"/>
+                        <td class="text-nowrap"><strong t-esc="r.degree"/><small class="d-block text-muted" t-esc="r.course"/></td>
+                        <td t-if="closed and r.grade" class="text-nowrap">
+                            <span t-att-class="r.grade.failed ? 'text-danger' : 'text-success'">
+                                <strong t-esc="formatGrade(r.grade.total)"/> · <t t-esc="r.grade.rank"/>
+                            </span>
+                        </td>
+                        <td t-else="" t-esc="r.status"/>
+                        <td t-esc="r.topic || '—'"/><td t-esc="r.guide || '—'"/>
+                    </tr>
+                    <tr t-if="!filtered.length"><td colspan="7" class="text-muted text-center py-4">Chưa có sinh viên phù hợp.</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </t>
+    <t t-name="quanly_datn.StudentGradeDialog">
+        <Dialog title="'Bảng điểm đồ án'" size="'md'">
+            <t t-set="row" t-value="props.row"/>
+            <t t-set="grade" t-value="row.grade"/>
+            <div class="text-muted mb-2" t-esc="props.batch"/>
+            <h3 class="mb-1" t-esc="row.name"/>
+            <p class="mb-3">
+                <t t-esc="row.code"/> · <t t-esc="row.group"/> · <t t-esc="row.degree"/> (<t t-esc="row.course"/>)
+            </p>
+            <div class="bg-light rounded p-3 mb-3 text-break">
+                <div class="fw-bold mb-1" t-esc="row.topic || 'Chưa có đề tài'"/>
+                <div t-if="row.guide">GVHD: <t t-esc="row.guide"/></div>
+                <div t-if="grade and grade.reviewer">GVPB: <t t-esc="grade.reviewer"/></div>
+                <div t-if="grade and grade.council">Hội đồng: <t t-esc="grade.council"/></div>
+            </div>
+            <t t-if="grade">
+                <table class="table align-middle mb-2" aria-label="Điểm thành phần và tổng kết">
+                    <thead><tr><th scope="col">Thành phần</th><th scope="col" class="text-end">Điểm / 10</th></tr></thead>
+                    <tbody>
+                        <tr><td>Trung bình hội đồng</td><td class="text-end" t-esc="formatGrade(grade.mean)"/></tr>
+                        <tr><td>Giảng viên hướng dẫn</td><td class="text-end" t-esc="formatGrade(grade.supervisor)"/></tr>
+                        <tr t-if="grade.legacy"><td>Quyển báo cáo (lịch sử)</td><td class="text-end" t-esc="formatGrade(grade.report)"/></tr>
+                        <tr t-else=""><td>Giảng viên phản biện</td><td class="text-end" t-esc="formatGrade(grade.review)"/></tr>
+                    </tbody>
+                    <tfoot><tr class="fw-bold">
+                        <th scope="row">Tổng kết
+                            <span t-att-class="grade.failed ? 'badge text-bg-danger ms-2' : 'badge text-bg-success ms-2'" t-esc="grade.rank"/>
+                        </th>
+                        <td class="text-end fs-4" t-esc="formatGrade(grade.total)"/>
+                    </tr></tfoot>
+                </table>
+            </t>
+            <p t-else="" class="alert alert-info mb-0" t-esc="row.status"/>
+            <t t-set-slot="footer">
+                <button type="button" class="btn btn-primary" t-on-click="props.close">Đóng</button>
+                <button type="button" class="btn btn-secondary" t-on-click="showRegistration">Hồ sơ đăng ký</button>
+            </t>
+        </Dialog>
     </t>
 </templates>

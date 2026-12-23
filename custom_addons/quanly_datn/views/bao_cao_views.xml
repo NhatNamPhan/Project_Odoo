@@ -206,7 +206,7 @@
     </field>
   </record>
   <menuitem id="menu_baocao" name="Nộp báo cáo tiến độ" parent="menu_sub_de_tai_root" action="action_baocao" sequence="30"/>
-  <menuitem id="menu_dotbaocao" name="Mốc báo cáo tiến độ" parent="menu_sub_de_tai_root" action="action_dotbaocao" sequence="40" groups="quanly_datn.group_datn_ban_chu_nhiem"/>
+  <menuitem id="menu_dotbaocao" name="Mốc báo cáo tiến độ" parent="menu_sub_de_tai_root" action="action_dotbaocao" sequence="40" groups="quanly_datn.group_datn_ban_chu_nhiem,quanly_datn.group_datn_truong_bo_mon,quanly_datn.group_datn_lanh_dao_khoa"/>
   <menuitem id="menu_dotbaocao_cua_toi" name="Các mốc báo cáo của tôi" parent="menu_sub_de_tai_root" action="action_dotbaocao_cua_toi" sequence="25" groups="quanly_datn.group_datn_sinh_vien"/>
   <record id="action_batch_receive" model="ir.actions.server">
     <field name="name">Xác nhận đã nhận bản cứng</field>

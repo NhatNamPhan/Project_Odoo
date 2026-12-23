@@ -10,12 +10,14 @@
         <field name="dot_do_an_id" optional="hide"/>
         <field name="giang_vien_huong_dan_id" string="GVHD"/>
         <field name="hoi_dong_id" optional="show"/>
+        <field name="gvpb_id" optional="hide"/>
         <field name="defense_slot" optional="hide"/>
         <field name="trang_thai" widget="badge" decoration-info="trang_thai=='cho_bao_ve'" decoration-success="trang_thai in ('da_bao_ve','da_luu_chieu')" decoration-warning="trang_thai=='cho_xac_nhan_bao_ve'"/>
-        <field name="diem_gvhd" groups="quanly_datn.group_datn_ban_chu_nhiem" optional="hide"/>
-        <field name="diem_hoi_dong_tb" groups="quanly_datn.group_datn_ban_chu_nhiem" optional="hide"/>
-        <field name="diem_quyen" groups="quanly_datn.group_datn_ban_chu_nhiem" optional="hide"/>
-        <field name="diem_tong_ket" groups="quanly_datn.group_datn_ban_chu_nhiem" optional="hide"/>
+        <field name="diem_gvhd" groups="quanly_datn.group_datn_ban_chu_nhiem,quanly_datn.group_datn_truong_bo_mon,quanly_datn.group_datn_lanh_dao_khoa" optional="hide"/>
+        <field name="diem_hoi_dong_tb" groups="quanly_datn.group_datn_ban_chu_nhiem,quanly_datn.group_datn_truong_bo_mon,quanly_datn.group_datn_lanh_dao_khoa" optional="hide"/>
+        <field name="pb_da_cham" column_invisible="True"/>
+        <field name="diem_phan_bien" invisible="not pb_da_cham" groups="quanly_datn.group_datn_ban_chu_nhiem,quanly_datn.group_datn_truong_bo_mon,quanly_datn.group_datn_lanh_dao_khoa" optional="hide"/>
+        <field name="diem_tong_ket" groups="quanly_datn.group_datn_ban_chu_nhiem,quanly_datn.group_datn_truong_bo_mon,quanly_datn.group_datn_lanh_dao_khoa" optional="hide"/>
         <field name="ket_qua_cong_bo" optional="show" groups="quanly_datn.group_datn_sinh_vien"/>
       </list>
     </field>
@@ -33,7 +35,7 @@
           <button name="action_absent" string="Ghi vắng" type="object" invisible="not ui_manager or council_state!='dang_cham' or trang_thai!='cho_bao_ve'" confirm="Xác nhận sinh viên vắng buổi bảo vệ?"/>
           <button name="action_mo_lai_cham_diem" string="Mở lại phiếu" type="object" confirm="Mở lại các phiếu để thống nhất điểm?" invisible="not canh_bao_chenh_lech_diem or not (ui_manager or ui_council_chair) or da_khoa_diem"/>
           <button name="action_review_archive" type="object" string="Duyệt bản lưu chiểu" class="btn-primary" invisible="not ui_supervisor or archive_ok or not bao_cao_luu_chieu"/>
-          <button name="action_luu_chieu" type="object" string="Xác nhận lưu chiểu" class="btn-primary" invisible="not ui_manager or not archive_ok or trang_thai!='da_bao_ve'"/>
+          <button name="action_luu_chieu" groups="quanly_datn.group_datn_ban_chu_nhiem" type="object" string="Xác nhận lưu chiểu" class="btn-primary" invisible="not archive_ok or trang_thai!='da_bao_ve'"/>
           <field name="trang_thai" widget="statusbar" readonly="1" statusbar_visible="dang_thuc_hien,cho_xac_nhan_bao_ve,cho_bao_ve,da_bao_ve,da_luu_chieu"/>
         </header>
         <sheet>
@@ -51,7 +53,7 @@
               <field name="ten_de_tai" readonly="1"/>
             </h1>
           </div>
-          <div class="alert alert-warning" role="alert" invisible="not canh_bao_chenh_lech_diem or da_khoa_diem" groups="quanly_datn.group_datn_giang_vien">Điểm hội đồng chênh hơn 2 điểm. Chủ tịch hoặc Admin mở lại phiếu để thống nhất.</div>
+          <div class="alert alert-warning" role="alert" invisible="not canh_bao_chenh_lech_diem or da_khoa_diem" groups="quanly_datn.group_datn_giang_vien">Điểm hội đồng chênh hơn 2 điểm. Chủ tịch hoặc Trưởng bộ môn mở lại phiếu để thống nhất.</div>
           <field name="canh_bao_chenh_lech_diem" invisible="1"/>
           <div class="alert alert-success" role="status" invisible="not ket_qua_cong_bo">
             <field name="ket_qua_cong_bo"/>
@@ -64,6 +66,7 @@
             <group>
               <field name="dot_do_an_id" readonly="1"/>
               <field name="hoi_dong_id" readonly="not ui_manager or trang_thai!='cho_bao_ve' or (hoi_dong_id and council_state!='du_thao')" options="{'no_create': True}" domain="[('dot_do_an_id','=',dot_do_an_id),('trang_thai','=','du_thao')]"/>
+              <field name="gvpb_id" invisible="not gvpb_id or council_state=='du_thao'" readonly="1"/>
               <field name="defense_slot" invisible="not hoi_dong_id" readonly="not ui_manager or council_state!='du_thao'"/>
             </group>
           </group>
@@ -84,17 +87,19 @@
                 <field name="gvhd_da_duyet" readonly="1"/>
               </group>
             </page>
-            <page string="Biên bản và điểm quyển" groups="quanly_datn.group_datn_giang_vien" invisible="not hoi_dong_id or not (ui_secretary or ui_manager or ui_council_chair)">
+            <page string="Phản biện và kết quả" groups="quanly_datn.group_datn_giang_vien" invisible="not hoi_dong_id">
               <group>
-                <field name="bien_ban" readonly="not ui_secretary or council_state!='dang_cham' or quyen_da_duyet"/>
-                <field name="diem_quyen" readonly="not ui_secretary or council_state!='dang_cham' or quyen_da_duyet"/>
-                <field name="quyen_da_nhap" readonly="1"/>
-                <field name="quyen_da_duyet" readonly="1"/>
+                <field name="diem_lich_su" invisible="1"/>
+                <field name="pb_da_cham" readonly="1" invisible="diem_lich_su"/>
+                <field name="phieu_pb_ids" invisible="1"/>
+                <button name="action_open_review" type="object" class="btn-primary" string="Mở phiếu phản biện" invisible="not phieu_pb_ids"/>
+                <field name="bien_ban" readonly="not ui_secretary or council_state!='dang_cham' or diem_lich_su"/>
               </group>
-              <button name="action_record_book" type="object" class="btn-primary" string="Ghi nhận điểm quyển" invisible="not ui_secretary or council_state!='dang_cham' or quyen_da_duyet"/>
-              <button name="action_confirm_book" type="object" class="btn-primary" string="Xác nhận điểm quyển" confirm="Khóa điểm quyển đã thống nhất?" invisible="not ui_council_chair or not quyen_da_nhap or quyen_da_duyet"/>
               <group string="Kết quả" invisible="not da_khoa_diem">
                 <field name="diem_hoi_dong_tb"/>
+                <field name="diem_gvhd" readonly="1"/>
+                <field name="diem_phan_bien" invisible="diem_lich_su" readonly="1"/>
+                <field name="diem_quyen" invisible="not diem_lich_su" readonly="1"/>
                 <field name="diem_tong_ket"/>
                 <field name="xep_loai"/>
               </group>

@@ -1,4 +1,4 @@
-# Kiểm thử quy trình 18.0.4.1.0
+# Kiểm thử quy trình 18.0.6.0.0
 
 Dùng database thử đã cài module và có danh mục chuyên ngành mặc định. Không chạy trên dữ liệu thật.
 
@@ -8,18 +8,34 @@ Dùng database thử đã cài module và có danh mục chuyên ngành mặc đ
 
 | Nhóm | Kết quả cần kiểm tra |
 |---|---|
-| Vai trò ERD | Chỉ có `admin`, `giang_vien`, `sinh_vien`. Sửa liên hệ kỹ thuật không tạo người dùng ERD. Gỡ và cấp lại quyền duy trì lịch sử thông báo. Đổi vai trò Admin kiêm giảng viên giữ nguyên ID. |
-| Excel | Mã giữ số 0 đầu, ngày sinh và lớp đúng. Tài khoản nhập mới đổi mật khẩu lần đầu. |
+| ERD | Đổi học vị trong Odoo và kiểm tra `GIANGVIEN.hocHamHocVi` hiển thị Tiến sĩ hoặc Thạc sĩ. Tên bảng, cột, ràng buộc, nhãn và mã vai trò không có dấu gạch dưới. |
+| Khóa ERD | Đối chiếu 23 khóa chính. `maSV` giữ số 0 ở đầu. Đổi `maSV` hoặc `maGV` cập nhật cả các bảng con. Xóa thành viên hội đồng trong giao dịch thử phải xóa phiếu chấm tương ứng. Hoàn tác sau khi kiểm tra. |
+| Vai trò ERD | Có `admin`, `truongBoMon`, `lanhDaoKhoa`, `giangVien`, `sinhVien`. Sửa liên hệ kỹ thuật không tạo người dùng ERD. Gỡ và cấp lại quyền duy trì lịch sử thông báo. Đổi vai trò Admin kiêm giảng viên giữ nguyên ID. |
+| Excel | Mã giữ số 0 đầu, ngày sinh và lớp đúng. Mật khẩu ngắn được chấp nhận, mật khẩu trống hoặc chỉ có khoảng trắng bị chặn. Tài khoản cũ giữ nguyên mật khẩu. |
+| Đăng nhập | Dùng mật khẩu được cấp cho giảng viên và sinh viên mới. Đăng nhập hai lần, cả hai lần vào thẳng Tổng quan. Mở liên kết cũ `/datn/first-login` sau đăng nhập cũng về Tổng quan. |
+| Năm học và học phần | Một đợt duy nhất mỗi học kỳ. Hai hệ dùng chung lịch và GVHD. Nhập lại Excel có cả 5505141 và 5505323, kiểm tra trùng MSSV, xung đột học phần, lọc từng hệ. |
+| Hạn mức | 108 SV, 10 GVHD, chênh lệch 2 cho khoảng 8–12. Chặn đề tài thứ 13. Tính cả suất giữ chỗ vào giới hạn hướng dẫn. |
+| Chọn GVHD | Tích nhiều người, nhập Excel rồi tính lại và áp dụng mức chung. Cảnh báo GVHD thiếu đề tài, kiểm tra tổng số đề tài phù hợp trước khi mở. |
+| Tên đề tài | Gõ “xây” và chọn tên cũ của chính giảng viên ở đợt khác. Kiểm tra lưu với mô tả mới, không gợi ý của người khác, không cho trùng tên trong cùng đợt. |
 | Phân công | Chỉ GVHD trong đợt gửi đề xuất. Admin có thể đồng thời hướng dẫn. Không giảm hạn mức dưới số đã nhận. |
+| Duyệt từ đợt | Đề tài GV vào ngân hàng ngay. Sinh viên chọn GVHD trước, thấy các đề tài còn trống và lựa chọn tự đề xuất. Nếu không có đề tài trống nhưng còn suất thì vẫn tự đề xuất được. |
+| Duyệt đề xuất riêng | GVHD được chọn sẵn theo nguyện vọng. Giữ suất khi chỉnh sửa. Từ chối trả suất, duyệt chuyển thành một suất đã nhận. Nếu chuyển GVHD, kiểm tra cả hai hạn mức. |
+| Phạm vi xét duyệt | Danh sách GVHD loại giảng viên ngoài đợt, khác chuyên ngành, ngừng hoạt động hoặc hết hạn mức. Trưởng bộ môn có thể nhập phản hồi để yêu cầu sửa hoặc từ chối khi chưa chọn GVHD. Giảng viên thường và sinh viên không được phân công GVHD. |
 | Đăng ký | Chọn trực tiếp, tranh cùng đề tài chỉ một người thành công. Đổi trước hạn trả lại đề tài cũ. Sau hạn không thể chọn. |
 | Phân tự động | Giữ đề xuất SV đang chờ, phân phần còn lại, vượt hạn mức phải báo thiếu. |
 | Báo cáo | Không tự tạo mốc. Nhiều tệp và bản cứng, không ghi đè bài đã nộp, đúng người duyệt, không bắt buộc mốc tùy chọn. |
 | Bảo vệ | GVHD duyệt xong không thể từ chối. Chặn lịch trùng, điểm nhập thay, điểm thiếu, chênh lệch trên 2. |
-| Điểm quyển | Chỉ Thư ký ghi, Chủ tịch xác nhận. Ví dụ GVHD 9, TB hội đồng 8, quyển 8 cho kết quả 8,3. |
+| Chọn thành viên | Trên hội đồng mới, tích nhiều giảng viên, kiểm tra người đã chọn không xuất hiện lại. Thử hủy hộp thoại, bỏ người, đổi vai trò và lưu. Mở lại bản dự thảo để đối chiếu. |
+| Mời ngoài trường | Tích mời, nhập hồ sơ mới, bỏ tích trước khi lưu. Kiểm tra không tạo tài khoản. Lặp lại và lưu, kiểm tra đúng một tài khoản doanh nghiệp và một Ủy viên. Thử chọn lại người đã có ở hội đồng khác. |
+| Hội đồng | Lập hội đồng 3 hoặc 5 thành viên. Thử 2 hoặc 4 người, hai khách mời, khách làm Chủ tịch, có GVHD của một đề tài. Cả bốn dạng sai đều phải bị chặn. |
+| Phản biện | Chọn GVPB trong hội đồng, kiểm tra tự động điền phần còn lại và giữ lựa chọn trước đó. Thử thiếu GVPB, vượt hạn mức, người ngoài hội đồng hoặc đổi sau chốt lịch. |
+| Doanh nghiệp | Chỉ xem lịch và báo cáo đã duyệt trong phạm vi được mời. Chỉ được chấm phiếu hội đồng của chính mình. |
+| Điểm phản biện | GVPB xác nhận phiếu riêng và một phiếu hội đồng. Kiểm tra thiếu 1 trong 2 phiếu thì chưa khóa. GVHD 9, TB hội đồng 8, GVPB 7,5 cho kết quả 8,2. |
+| Nâng cấp | Đối chiếu điểm trước và sau trên bản sao. Giữ kết quả đã khóa, hiển thị đúng nhãn lịch sử trên giao diện và Excel. Các đề tài chưa khóa trong hội đồng đang chấm có phiếu GVPB trống. |
 | Công bố | SV không xem điểm trước công bố. Sau công bố tải bản sửa, GVHD duyệt rồi Admin xác nhận. Kiểm tra khóa đợt và dữ liệu ERD. |
 | Giao diện | Kiểm tra màn hình nhỏ, form tạo đợt, quyền sau đăng nhập, nộp hai tệp, tải Excel và in biểu mẫu. |
 
-Mặc định bài thử dùng 3 thành viên. Để thử 5 người, đặt thêm `council_size=5;` trước `exec(...)` trong chuỗi gửi tới Odoo shell.
+Mặc định bài thử dùng 3 thành viên. Để thử 5 người, đặt thêm `council_size=5;` trước `exec(...)` trong chuỗi gửi tới Odoo shell. Đặt `with_guest=True;` cùng vị trí để thử thêm đại diện doanh nghiệp trong tổng số thành viên.
 
 Kịch bản tự động chạy trong giao dịch và hoàn tác cuối bài. Kiểm tra giao diện trực tiếp trên trình duyệt, kiểm tra tranh chấp bằng hai phiên đồng thời và kiểm tra lịch chạy cron thực tế là các bước riêng.
 
@@ -218,9 +234,9 @@ Chạy ca tại giai đoạn ghi trong điều kiện. Sau khi thử nhập sai,
 | TC-ORG-12 | BCN | Tạo SV/GV không chọn tài khoản liên kết, lưu. Sau đó thử xóa trắng tài khoản liên kết. | Tự tạo tài khoản theo mã hồ sơ. Không được bỏ liên kết sau khi lưu. Email và số điện thoại đồng bộ với tài khoản. | NOT RUN |
 | TC-ORG-13 | BCN | Đổi email tài khoản/hồ sơ thành email của tài khoản ĐATN khác, kể cả khác chữ hoa hoặc có khoảng trắng đầu/cuối. Thử bỏ trống email. | Bị chặn trùng hoặc thiếu email. Tên đăng nhập theo mã và mật khẩu không đổi. | NOT RUN |
 | TC-ORG-14 | Admin ở quản lý người dùng | Thêm nhóm Giảng viên/BCN cho tài khoản Sinh viên; thử gỡ nhóm Sinh viên khi vẫn có hồ sơ. | Bị chặn vai trò không tương thích. BCN kế thừa nhóm Giảng viên vẫn hợp lệ. | NOT RUN |
-| TC-ORG-15 | BCN | Tạo SV/GV/lớp/chuyên ngành bằng mã trường cấp; lưu rồi mở sửa. Trên đợt kiểm tra mã học phần đã nhập lúc tạo. | Các mã trường chỉ nhập lúc tạo; sau lưu đều chỉ đọc. Tên và dữ liệu khác vẫn sửa theo quyền. Tên đăng nhập của SV/GV giữ đúng mã hồ sơ. | NOT RUN |
-| TC-ORG-16 | BCN | New đợt/đề tài/hội đồng; kiểm tra ô mã rồi lưu bản ghi hợp lệ. | Trước lưu hiện Tự động khi lưu và không nhập được; sau lưu cấp mã DOT-YYYY-NNNN / DT-YYYY-NNNN / HD-YYYY-NNNN, vẫn chỉ đọc. | NOT RUN |
-| TC-ORG-17 | BCN; chỉ trên database thử | Hai phiên cùng lưu đợt mới; nhân bản một đợt dự thảo chưa có dữ liệu con. | Mỗi lần lưu/nhân bản có mã riêng; không trùng mã; bấm New rồi bỏ không tạo bản ghi hoặc cấp mã. | NOT RUN |
+| TC-ORG-15 | BCN | Tạo SV/GV/lớp/chuyên ngành bằng mã trường cấp; lưu rồi mở sửa. Kiểm tra mã học phần trên từng đăng ký. | Các mã trường chỉ nhập lúc tạo; sau lưu đều chỉ đọc. Tên và dữ liệu khác vẫn sửa theo quyền. Tên đăng nhập của SV/GV giữ đúng mã hồ sơ. | NOT RUN |
+| TC-ORG-16 | Trưởng bộ môn | Lưu đợt HK1 năm 2026 - 2027 rồi tạo thêm một đợt cùng thông tin. Thử thêm kỳ hè. | Mã đầu là 2627-1. Hệ thống ngăn tạo trùng. Kỳ hè có mã 2627-H. | NOT RUN |
+| TC-ORG-17 | Trưởng bộ môn trên database thử | Hai phiên cùng lưu đợt mới trong một học kỳ. | Chỉ một lần lưu thành công. Hủy tạo mới không sinh bản ghi. | NOT RUN |
 | TC-ORG-18 | Admin/API; database thử | Gửi create với mã đợt/đề tài/hội đồng tự đặt; thử write đổi mã nội bộ hoặc mã trường trên bản ghi đã lưu. | Bị chặn bằng thông báo nghiệp vụ; chỉnh sửa qua API/import cũng không vượt được khóa mã. Mã dữ liệu cũ không bị đổi khi nâng cấp. | NOT RUN |
 
 ### 4.3. Đợt đồ án và đăng ký

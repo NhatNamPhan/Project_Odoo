@@ -1,0 +1,16 @@
+.datn_members {
+    .datn_member_status {
+        background: #f2f4f8;
+        color: #36445c;
+        padding: .8rem 1rem;
+        border-radius: .5rem;
+        &.is-ready { background: #e6f5f2; color: #145957; }
+    }
+    .datn_external { background: #eee9fc; color: #584092; }
+    .datn_member_role { min-width: 12rem; max-width: 18rem; }
+    .datn_member_remove { width: 3rem; }
+    th:first-child { width: 40%; }
+    label, input[type="checkbox"] { cursor: pointer; }
+    th, td { padding: .7rem 1rem; }
+    th { white-space: nowrap; }
+}

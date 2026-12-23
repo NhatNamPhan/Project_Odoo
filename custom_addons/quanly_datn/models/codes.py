@@ -23,7 +23,7 @@ class FixedCodes(models.AbstractModel):
 class AutoCode(models.AbstractModel):
     _name = 'quanly.auto.code'
     _inherit = 'quanly.fixed.codes'
-    _description = 'Sinh mã nội bộ theo năm bằng bộ đếm Odoo'
+    _description = 'Sinh mã nội bộ khi lưu bằng bộ đếm Odoo'
     _datn_auto_code_field = None
     _datn_code_sequence_xmlid = None
 
@@ -35,7 +35,7 @@ class AutoCode(models.AbstractModel):
         return values
 
     @api.model
-    def _next_datn_code(self):
+    def _next_datn_code(self, vals):
         sequence = self.env.ref(self._datn_code_sequence_xmlid, raise_if_not_found=False)
         if not sequence:
             raise UserError(_('Chưa cấu hình bộ đếm mã. Vui lòng cập nhật module Quản Lý Đồ Án.'))
@@ -61,5 +61,5 @@ class AutoCode(models.AbstractModel):
         for vals in vals_list:
             if vals.get(field_name) not in (None, False, '', CODE_PLACEHOLDER, _(CODE_PLACEHOLDER)):
                 raise ValidationError(_('%(label)s do hệ thống tự sinh khi lưu, không được nhập tay.', label=self._fields[field_name].string))
-        values = [dict(vals, **{field_name: self._next_datn_code()}) for vals in vals_list]
+        values = [dict(vals, **{field_name: self._next_datn_code(vals)}) for vals in vals_list]
         return super().create(values)

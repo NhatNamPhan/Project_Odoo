@@ -13,22 +13,4 @@
             <attribute name="placeholder">Mã sinh viên, mã giảng viên hoặc email Admin</attribute>
         </xpath>
     </template>
-    <template id="first_login" name="Đổi mật khẩu lần đầu">
-        <t t-call="web.login_layout">
-            <form method="post" action="/datn/first-login">
-                <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
-                <h4>Tạo mật khẩu cá nhân</h4>
-                <p>Đổi mật khẩu được cấp rồi đăng nhập lại để vào đợt đồ án.</p>
-                <p class="alert alert-danger" t-if="error" t-esc="error"/>
-                <label for="current">Mật khẩu ban đầu</label>
-                <input class="form-control mb-2" name="current" id="current" required="required" type="password" autocomplete="current-password"/>
-                <label for="new">Mật khẩu mới (ít nhất 8 ký tự)</label>
-                <input class="form-control mb-2" name="new" id="new" type="password" minlength="8" required="required" autocomplete="new-password"/>
-                <label for="repeat">Nhập lại mật khẩu mới</label>
-                <input class="form-control mb-3" name="repeat" id="repeat" type="password" required="required" autocomplete="new-password"/>
-                <button class="btn btn-primary w-100" type="submit">Đổi mật khẩu</button>
-                <a class="btn btn-link" href="/web/session/logout">Đăng xuất</a>
-            </form>
-        </t>
-    </template>
 </odoo>

@@ -1,0 +1,24 @@
+<odoo>
+  <record id="view_namhoc_list" model="ir.ui.view">
+    <field name="name">quanly.namhoc.list</field>
+    <field name="model">quanly.namhoc</field>
+    <field name="arch" type="xml">
+      <list string="Năm học" editable="top" duplicate="0">
+        <field name="nam_bat_dau" widget="integer" options="{'enable_formatting': False}" placeholder="2026"/>
+        <field name="nam_ket_thuc" widget="integer" options="{'enable_formatting': False}" placeholder="2027"/>
+        <field name="ten_nam_hoc" widget="badge" decoration-info="1"/>
+      </list>
+    </field>
+  </record>
+  <record id="action_namhoc" model="ir.actions.act_window">
+    <field name="name">Năm học</field>
+    <field name="res_model">quanly.namhoc</field>
+    <field name="view_mode">list</field>
+    <field name="help" type="html">
+      <p class="o_view_nocontent_create">Tạo năm học đầu tiên</p>
+      <p>Nhập năm bắt đầu, ví dụ 2026. Hệ thống sẽ điền 2027 cho năm kết thúc.</p>
+    </field>
+  </record>
+  <menuitem id="menu_namhoc" name="Năm học" parent="menu_sub_to_chuc_root"
+            action="action_namhoc" sequence="1" groups="quanly_datn.group_datn_ban_chu_nhiem"/>
+</odoo>

@@ -6,68 +6,198 @@ maintains individual records, including SQL cascades and savepoint rollback.
 from pathlib import Path
 
 
+# Vietnamese labels are stored in erd. Odoo continues to use its selection keys.
+ENUM_LABELS = {
+    'TrangThaiNguoiDung': {
+        'hoat_dong': 'Hoạt động',
+        'tam_khoa': 'Tạm khóa',
+    },
+    'TrangThaiDotDoAn': {
+        'chuan_bi': 'Chuẩn bị mở đợt',
+        'dang_dang_ky': 'Đang chọn đề tài',
+        'dang_thuc_hien': 'Đang thực hiện đồ án',
+        'dang_bao_ve': 'Giai đoạn bảo vệ',
+        'luu_chieu': 'Đang lưu chiểu',
+        'ket_thuc': 'Đã kết thúc đợt',
+    },
+    'TrangThaiDangKy': {
+        'cho_duyet': 'Chờ đối chiếu danh sách',
+        'da_duyet': 'Có trong danh sách',
+        'tu_choi': 'Không thuộc danh sách',
+    },
+    'LoaiDeTai': {
+        'gv_de_xuat': 'Giảng viên đề xuất',
+        'sv_de_xuat': 'Sinh viên đề xuất',
+        'khoa_de_xuat': 'Khoa/Doanh nghiệp đề xuất',
+    },
+    'TrangThaiDeXuat': {
+        'du_thao': 'Cần chỉnh sửa',
+        'cho_duyet': 'Chờ Trưởng bộ môn duyệt',
+        'da_duyet': 'Còn trống',
+        'da_chon': 'Đã có sinh viên nhận',
+        'tu_choi': 'Không duyệt',
+    },
+    'TrangThaiDeTai': {
+        'dang_thuc_hien': 'Đang thực hiện',
+        'cho_xac_nhan_bao_ve': 'Chờ GVHD xác nhận bảo vệ',
+        'vang': 'Vắng bảo vệ',
+        'cho_bao_ve': 'Đủ điều kiện chờ bảo vệ',
+        'khong_duoc_bao_ve': 'Không được bảo vệ',
+        'da_bao_ve': 'Đã bảo vệ xong',
+        'da_luu_chieu': 'Đã nộp lưu chiểu',
+    },
+    'TrangThaiBaoCao': {
+        'nhap': 'Bản nháp',
+        'dang_cho': 'Đã nộp - Chờ đánh giá',
+        'dat': 'Đạt yêu cầu',
+        'can_sua': 'Cần sửa và nộp lại',
+        'khong_dat': 'Không đạt',
+        'da_thu_hoi': 'Đã thu hồi',
+    },
+    'TrangThaiHoiDong': {
+        'du_thao': 'Dự thảo lập hội đồng',
+        'da_chot_lich': 'Đã chốt lịch bảo vệ',
+        'dang_cham': 'Đang tiến hành chấm thi',
+        'hoan_thanh': 'Đã hoàn thành',
+    },
+    'VaiTroHoiDong': {
+        'chu_tich': 'Chủ tịch Hội đồng',
+        'thu_ky': 'Thư ký Hội đồng',
+        'uy_vien': 'Ủy viên',
+    },
+    'TrangThaiPhieu': {
+        'chua_cham': 'Chưa chấm',
+        'da_cham': 'Đã chấm',
+    },
+}
+DEGREES = {
+    'cu_nhan': 'Cử nhân / Kỹ sư', 'thac_si': 'Thạc sĩ', 'tien_si': 'Tiến sĩ',
+    'pho_giao_su': 'Phó Giáo sư', 'giao_su': 'Giáo sư',
+}
+RANKS = {
+    'chua_du_diem': 'Chưa đủ điểm', 'xuat_sac': 'Xuất sắc', 'gioi': 'Giỏi',
+    'kha': 'Khá', 'trung_binh': 'Trung bình', 'khong_dat': 'Không đạt',
+}
+
+
+def _label(column, labels):
+    # Only fixed keys and labels above are used to build these SQL fragments.
+    cases = ' '.join(f"WHEN '{key}' THEN '{label}'" for key, label in labels.items())
+    return f"(CASE {column} {cases} ELSE replace({column}, '_', ' ') END)"
+
+
+def _enum(column, name):
+    return f'{_label(column, ENUM_LABELS[name])}::erd."{name}"'
+
+
+def _file_url(column):
+    # Encode Odoo query parameters reversibly. External URLs are left intact.
+    return (f"CASE WHEN starts_with({column}, '/web/content?model=quanly.') "
+            f"THEN replace({column}, '_', chr(37) || '5F') ELSE {column} END")
+
+
+# The mirror uses the public business codes, including any leading zeroes.
+# A registration and a council seat have two-part keys. Resolve both parts
+# from the actual relation, even before Odoo computes its stored related fields.
+def _code(source, table, code, via=None):
+    if via:
+        parent, link = via
+        return (f'(SELECT r.{code} FROM public.{parent} p '
+                f'JOIN public.{table} r ON r.id = p.{link} WHERE p.id = s.{source})')
+    return f'(SELECT r.{code} FROM public.{table} r WHERE r.id = s.{source})'
+
+
+PRIMARY_KEYS = {
+    'NAMHOC': ('nienKhoa',),
+    'NGUOIDUNG': ('idNguoiDung',),
+    'CHUYENNGANH': ('maChuyenNganh',),
+    'GIANGVIEN': ('maGV',),
+    'LOPSINHHOAT': ('maLop',),
+    'SINHVIEN': ('maSV',),
+    'DOTDOAN': ('maDot',),
+    'GIANGVIENDOTDOAN': ('maDot', 'maGV'),
+    'DOTBAOCAO': ('idDotBaoCao',),
+    'DANGKY': ('maDot', 'maSV'),
+    'NGANHANGDETAI': ('idNganHangDeTai',),
+    'HOIDONG': ('maHoiDong',),
+    'DETAI': ('maDeTai',),
+    'BAOCAO': ('maDeTai', 'idDotBaoCao', 'phienBan'),
+    'HINHANHDETAI': ('idHinhAnh',),
+    'DOANHNGHIEP': ('maDN',),
+    'PHIEUPHANBIEN': ('maDeTai',),
+    'HOIDONGGIANGVIEN': ('maHoiDong', 'idNguoiDung'),
+    'PHIEUCHAMDIEM': ('maDeTai', 'maHoiDong', 'idNguoiDung'),
+    'TINNHAN': ('idTinNhan',),
+    'THONGBAO': ('idThongBao',),
+    'TEPTHONGBAO': ('idTepThongBao',),
+    'NGUOINHANTHONGBAO': ('idNguoiNhanThongBao',),
+}
+
+
 # Explicit target column names keep changes in SQL column order harmless.
 # The SQL fragments are constants, never values supplied by a client.
 PROJECTIONS = {
+    'NAMHOC': {
+        'nienKhoa': 's.ten_nam_hoc', 'namBatDau': 's.nam_bat_dau', 'namKetThuc': 's.nam_ket_thuc',
+    },
     'NGUOIDUNG': {
         'idNguoiDung': 's.id::varchar',
-        'idVaiTro': "CASE WHEN s.datn_role = 'bcn' THEN 'admin' ELSE s.datn_role END",
+        'idVaiTro': """CASE s.datn_role WHEN 'bcn' THEN 'admin'
+            WHEN 'tbm' THEN 'truongBoMon' WHEN 'ldk' THEN 'lanhDaoKhoa'
+            WHEN 'giang_vien' THEN 'giangVien' WHEN 'sinh_vien' THEN 'sinhVien' WHEN 'doanh_nghiep' THEN 'doanhNghiep' END""",
         'hoTen': "coalesce(contact.name, s.login)",
         'email': "nullif(trim(contact.email), '')",
         'matKhau': 'NULL', 'sdt': 'contact.phone',
-        'trangThai': """(CASE WHEN s.active THEN 'hoat_dong' ELSE 'tam_khoa' END)::erd."TrangThaiNguoiDung" """,
+        'trangThai': """(CASE WHEN s.active THEN 'Hoạt động' ELSE 'Tạm khóa' END)::erd."TrangThaiNguoiDung" """,
         'ngayTao': 's.create_date',
     },
     'CHUYENNGANH': {
-        'idChuyenNganh': 's.id::varchar',
         'maChuyenNganh': 's.ma_chuyen_nganh',
         'tenChuyenNganh': 's.ten_chuyen_nganh',
     },
     'GIANGVIEN': {
-        'idGiangVien': 's.id::varchar',
-        'idNguoiDung': 's.user_id::varchar',
-        'idChuyenNganh': 's.chuyen_nganh_id::varchar',
         'maGV': 's.ma_gv',
-        'hocHamHocVi': 's.hoc_ham_hoc_vi',
+        'idNguoiDung': 's.user_id::varchar',
+        'maChuyenNganh': _code('chuyen_nganh_id', 'chuyennganh', 'ma_chuyen_nganh'),
+        'hocHamHocVi': _label('s.hoc_ham_hoc_vi', DEGREES),
         'hanMucHuongDan': 's.han_muc_huong_dan',
     },
     'LOPSINHHOAT': {
-        'idLopSinhHoat': 's.id::varchar',
-        'idChuyenNganh': 's.chuyen_nganh_id::varchar',
         'maLop': 's.ma_lop',
+        'maChuyenNganh': _code('chuyen_nganh_id', 'chuyennganh', 'ma_chuyen_nganh'),
         'tenLop': 's.ten_lop',
         'nienKhoa': 's.nien_khoa',
     },
     'SINHVIEN': {
-        'idSinhVien': 's.id::varchar',
+        'maSV': 's.ma_sv',
         'idNguoiDung': 's.user_id::varchar',
-        'idLopSinhHoat': 's.lop_sinh_hoat_id::varchar',
-        'maSV': 's.ma_sv', 'ngaySinh':'s.ngay_sinh',
+        'maLop': _code('lop_sinh_hoat_id', 'lopsinhhoat', 'ma_lop'),
+        'ngaySinh':'s.ngay_sinh',
     },
     'DOTDOAN': {
-        'idDotDoAn': 's.id::varchar',
-        'hanDangKy':'s.han_dang_ky',
         'maDot': 's.ma_dot',
+        'hanDangKy':'s.han_dang_ky',
         'tenDot': 's.ten_dot',
         'nienKhoa': 's.nien_khoa',
         'hocKy': 's.hoc_ky',
-        'maHocPhan': 's.ma_hoc_phan',
-        'tenHocPhan': 's.ten_hoc_phan',
+        'chenhLech': 's.quota_delta',
         'ngayBatDau': 's.ngay_bat_dau',
         'ngayBatDauBaoVe': 's.ngay_bat_dau_bao_ve',
         'ngayKetThucBaoVe': 's.ngay_ket_thuc_bao_ve',
-        'trangThai': 's.trang_thai::erd."TrangThaiDotDoAn"',
+        'trangThai': _enum('s.trang_thai', 'TrangThaiDotDoAn'),
     },
     'GIANGVIENDOTDOAN': {
-        'idGiangVienDotDoAn':'s.id::varchar', 'idGiangVien':'s.giang_vien_id::varchar',
-        'idDotDoAn':'s.dot_do_an_id::varchar', 'hanMuc':'s.han_muc',
+        'maDot': _code('dot_do_an_id', 'dotdoan', 'ma_dot'),
+        'maGV': _code('giang_vien_id', 'giangvien', 'ma_gv'),
+        'hanMuc': 's.han_muc',
+        'toiThieu': 's.quota_min',
     },
     'DOTBAOCAO': {
         'idDotBaoCao':'s.id::varchar',
         'canMem':'s.can_mem', 'canCung':'s.can_cung', 'batBuoc':'s.bat_buoc',
         'nopMuon':'s.nop_muon', 'nguoiDuyet':'s.nguoi_duyet', 'ngayMo':'s.ngay_mo',
         'ngayDong':'s.ngay_dong', 'hanNopLuc':'s.han_nop_luc',
-        'idDotDoAn': 's.dot_do_an_id::varchar',
+        'maDot': _code('dot_do_an_id', 'dotdoan', 'ma_dot'),
         'tenDotBaoCao': 's.ten_dot_bao_cao',
         'noiDungYeuCau': 's.noi_dung_yeu_cau',
         'thuTu': 's.thu_tu',
@@ -75,95 +205,112 @@ PROJECTIONS = {
         'laBanCuoi': 'coalesce(s.la_ban_cuoi, false)',
     },
     'DANGKY': {
-        'idDangKy': 's.id::varchar',
-        'idSinhVien': 's.sinh_vien_id::varchar',
-        'idDotDoAn': 's.dot_do_an_id::varchar',
-        'trangThai': 's.trang_thai::erd."TrangThaiDangKy"',
+        'maHocPhan': 's.ma_hoc_phan',
+        'maSV': _code('sinh_vien_id', 'sinhvien', 'ma_sv'),
+        'maDot': _code('dot_do_an_id', 'dotdoan', 'ma_dot'),
+        'trangThai': _enum('s.trang_thai', 'TrangThaiDangKy'),
         'ngayDangKy': 's.ngay_dang_ky',
     },
     'NGANHANGDETAI': {
         'idNganHangDeTai': 's.id::varchar',
-        'idDotDoAn': 's.dot_do_an_id::varchar',
-        'idChuyenNganh': 's.chuyen_nganh_id::varchar',
-        'loaiDeTai': 's.loai_de_tai::erd."LoaiDeTai"',
-        'idGiangVienDeXuat': 's.giang_vien_de_xuat_id::varchar',
-        'idSinhVienDeXuat': 's.sinh_vien_de_xuat_id::varchar',
+        'maDot': _code('dot_do_an_id', 'dotdoan', 'ma_dot'),
+        'maChuyenNganh': _code('chuyen_nganh_id', 'chuyennganh', 'ma_chuyen_nganh'),
+        'loaiDeTai': _enum('s.loai_de_tai', 'LoaiDeTai'),
+        'maGVMongMuon': _code('wish_id', 'giangvien', 'ma_gv'),
+        'maGVDeXuat': _code('giang_vien_de_xuat_id', 'giangvien', 'ma_gv'),
+        'maSVDeXuat': _code('sinh_vien_de_xuat_id', 'sinhvien', 'ma_sv'),
         'tenDeTai': 's.ten_de_tai',
         'moTa': 's.mo_ta',
-        'trangThai': 's.trang_thai::erd."TrangThaiDeXuat"',
+        'trangThai': _enum('s.trang_thai', 'TrangThaiDeXuat'),
     },
     'HOIDONG': {
-        'idHoiDong': 's.id::varchar',
-        'idDotDoAn': 's.dot_do_an_id::varchar',
-        'idChuyenNganh': 's.chuyen_nganh_id::varchar',
-        'ketThuc':'s.ket_thuc', 'chuTichDaChot':'s.chair_ready',
         'maHoiDong': 's.ma_hoi_dong',
+        'maDot': _code('dot_do_an_id', 'dotdoan', 'ma_dot'),
+        'maChuyenNganh': _code('chuyen_nganh_id', 'chuyennganh', 'ma_chuyen_nganh'),
+        'chenhLechPhanBien':'s.review_delta', 'ketThuc':'s.ket_thuc', 'chuTichDaChot':'s.chair_ready',
         'tenHoiDong': 's.ten_hoi_dong',
         'thoiGianBaoVe': 's.thoi_gian_bao_ve',
         'diaDiem': 's.dia_diem',
-        'trangThai': 's.trang_thai::erd."TrangThaiHoiDong"',
+        'trangThai': _enum('s.trang_thai', 'TrangThaiHoiDong'),
     },
     'DETAI': {
-        'idDeTai': 's.id::varchar',
-        'idDangKy': 's.dang_ky_id::varchar',
-        'idNganHangDeTai': 's.ngan_hang_de_tai_id::varchar',
-        'idGiangVienHuongDan': 's.giang_vien_huong_dan_id::varchar',
-        'idHoiDong': 's.hoi_dong_id::varchar',
         'maDeTai': 's.ma_de_tai',
+        'maDot': _code('dang_ky_id', 'dotdoan', 'ma_dot', ('dangky', 'dot_do_an_id')),
+        'maSV': _code('dang_ky_id', 'sinhvien', 'ma_sv', ('dangky', 'sinh_vien_id')),
+        'idNganHangDeTai': 's.ngan_hang_de_tai_id::varchar',
+        'maGVHuongDan': _code('giang_vien_huong_dan_id', 'giangvien', 'ma_gv'),
+        'maHoiDong': _code('hoi_dong_id', 'hoidong', 'ma_hoi_dong'),
         'tenDeTai': 's.ten_de_tai',
         'moTa': 's.mo_ta',
         'linkGithub': 's.link_github',
         'linkDemo': 's.link_demo',
-        'trangThai': 's.trang_thai::erd."TrangThaiDeTai"',
+        'trangThai': _enum('s.trang_thai', 'TrangThaiDeTai'),
         'gvhdDaDuyet': 'coalesce(s.gvhd_da_duyet, false)',
         'nhanXetTongKet': 's.nhan_xet_tong_ket',
         'diemGVHD': 'CASE WHEN s.diem_gvhd_da_nhap THEN s.diem_gvhd END',
-        'diemQuyen':'CASE WHEN s.quyen_da_nhap THEN s.diem_quyen END',
+        'maGVPhanBien': _code('gvpb_id','giangvien','ma_gv'),
+        'diemGVPB': 'CASE WHEN s.pb_da_cham THEN s.diem_phan_bien END',
+        'diemLichSu':'s.diem_lich_su',
+        'diemQuyen':'CASE WHEN s.diem_lich_su AND s.quyen_da_nhap THEN s.diem_quyen END',
         'diemHoiDongTB':'CASE WHEN s.da_khoa_diem THEN s.diem_hoi_dong_tb END',
         'duyetQuyen':'s.quyen_da_duyet', 'bienBan':'s.bien_ban',
         'gioBaoVe':'s.defense_slot', 'duyetLuuChieu':'s.archive_ok',
         'diemTongKet': 'CASE WHEN s.da_khoa_diem THEN s.diem_tong_ket END',
-        'xepLoai': 'CASE WHEN s.da_khoa_diem THEN s.xep_loai END',
+        'xepLoai': "CASE WHEN s.da_khoa_diem THEN " + _label('s.xep_loai', RANKS) + " END",
         'daKhoaDiem': 'coalesce(s.da_khoa_diem, false)',
     },
     'BAOCAO': {
-        'idBaoCao': 's.id::varchar',
-        'idDeTai': 's.de_tai_id::varchar',
+        'maDeTai': _code('de_tai_id', 'detai', 'ma_de_tai'),
         'idDotBaoCao': 's.dot_bao_cao_id::varchar',
         'nhanLuc':'s.nhan_luc', 'idNguoiNhan':'s.nguoi_nhan_id::varchar', 'ghiChuNhan':'s.ghi_chu_nhan',
         'phienBan': 's.phien_ban',
-        'tenTep': 's.ten_tep',
-        'urlTep': 's.url_tep',
+        'tenTep': "replace(s.ten_tep, '_', '-')",
+        'urlTep': _file_url('s.url_tep'),
         'ngayNop': 's.ngay_nop',
         'nopTre': 'coalesce(s.nop_tre, false)',
         'phanHoiGVHD': 's.phan_hoi_gvhd',
-        'trangThai': 's.trang_thai::erd."TrangThaiBaoCao"',
+        'trangThai': _enum('s.trang_thai', 'TrangThaiBaoCao'),
     },
     'HINHANHDETAI': {
         'idHinhAnh': 's.id::varchar',
-        'idDeTai': 's.de_tai_id::varchar',
-        'tenHinh': 's.ten_hinh',
-        'url': 's.url',
+        'maDeTai': _code('de_tai_id', 'detai', 'ma_de_tai'),
+        'tenHinh': "replace(s.ten_hinh, '_', '-')",
+        'url': _file_url('s.url'),
         'moTa': 's.mo_ta',
     },
+    'DOANHNGHIEP': {
+        'maDN':'s.ma_dn', 'idNguoiDung':'s.user_id::varchar', 'donVi':'s.don_vi',
+    },
+    'PHIEUPHANBIEN': {
+        'maDeTai': _code('de_tai_id','detai','ma_de_tai'),
+        'diemCham':"CASE WHEN s.trang_thai='da_cham' THEN s.diem_cham END",
+        'nhanXet':'s.nhan_xet', 'ngayCham':'s.ngay_cham',
+        'trangThai':_enum('s.trang_thai','TrangThaiPhieu'),
+    },
     'HOIDONGGIANGVIEN': {
-        'idHoiDongGiangVien': 's.id::varchar',
-        'idHoiDong': 's.hoi_dong_id::varchar',
-        'idGiangVien': 's.giang_vien_id::varchar',
-        'vaiTro': 's.vai_tro::erd."VaiTroHoiDong"',
+        'maDN': _code('doanh_nghiep_id','doanhnghiep','ma_dn'),
+        'idNguoiDung': "COALESCE(" + _code('giang_vien_id','giangvien','user_id') + ","
+                       + _code('doanh_nghiep_id','doanhnghiep','user_id') + ")::varchar",
+        'maHoiDong': _code('hoi_dong_id', 'hoidong', 'ma_hoi_dong'),
+        'maGV': _code('giang_vien_id', 'giangvien', 'ma_gv'),
+        'vaiTro': _enum('s.vai_tro', 'VaiTroHoiDong'),
     },
     'PHIEUCHAMDIEM': {
-        'idPhieuChamDiem': 's.id::varchar',
-        'idDeTai': 's.de_tai_id::varchar',
-        'idHoiDongGiangVien': 's.hoi_dong_giang_vien_id::varchar',
+        'idNguoiDung': "COALESCE(" + _code('hoi_dong_giang_vien_id','giangvien','user_id',('hoidonggiangvien','giang_vien_id'))
+                       + "," + _code('hoi_dong_giang_vien_id','doanhnghiep','user_id',('hoidonggiangvien','doanh_nghiep_id')) + ")::varchar",
+        'maDeTai': _code('de_tai_id', 'detai', 'ma_de_tai'),
+        'maHoiDong': _code('hoi_dong_giang_vien_id', 'hoidong', 'ma_hoi_dong',
+                           ('hoidonggiangvien', 'hoi_dong_id')),
+        'maGV': _code('hoi_dong_giang_vien_id', 'giangvien', 'ma_gv',
+                      ('hoidonggiangvien', 'giang_vien_id')),
         'diemCham':"CASE WHEN s.trang_thai='da_cham' THEN s.diem_cham END",
         'nhanXet': 's.nhan_xet',
-        'trangThai': 's.trang_thai::erd."TrangThaiPhieu"',
+        'trangThai': _enum('s.trang_thai', 'TrangThaiPhieu'),
         'ngayCham': 's.ngay_cham',
     },
     'TINNHAN': {
         'idTinNhan': 's.id::varchar',
-        'idDeTai': 's.de_tai_id::varchar',
+        'maDeTai': _code('de_tai_id', 'detai', 'ma_de_tai'),
         'idNguoiGui': 's.nguoi_gui_id::varchar',
         'noiDung': 's.noi_dung',
         'daDoc': 'coalesce(s.da_doc, false)',
@@ -172,7 +319,7 @@ PROJECTIONS = {
     'THONGBAO': {
         'idThongBao': 's.id::varchar',
         'idNguoiGui': 's.nguoi_gui_id::varchar',
-        'idDotDoAn': 's.dot_do_an_id::varchar',
+        'maDot': _code('dot_do_an_id', 'dotdoan', 'ma_dot'),
         'tieuDe': 's.tieu_de',
         'noiDung': 's.noi_dung',
         'ngayTao': 's.ngay_tao',
@@ -180,8 +327,8 @@ PROJECTIONS = {
     'TEPTHONGBAO': {
         'idTepThongBao': 's.id::varchar',
         'idThongBao': 's.thong_bao_id::varchar',
-        'tenTep': 's.ten_tep',
-        'urlTep': 's.url_tep',
+        'tenTep': "replace(s.ten_tep, '_', '-')",
+        'urlTep': _file_url('s.url_tep'),
     },
     'NGUOINHANTHONGBAO': {
         'idNguoiNhanThongBao': 's.id::varchar',
@@ -207,14 +354,14 @@ def _user_membership_sql():
     detach, restore = [], []
     for table, column in ACTIVITY_USERS.items():
         mapping = PROJECTIONS[table]
-        pk = next(iter(mapping))
+        match = ' AND '.join(f'e."{k}" = {mapping[k]}' for k in PRIMARY_KEYS[table])
         detach.append(f'''
             UPDATE erd."{table}" SET "{column}" = NULL WHERE "{column}" = NEW.id::varchar;
         ''')
         restore.append(f'''
             UPDATE erd."{table}" e SET "{column}" = NEW.id::varchar
             FROM public.{table.lower()} s
-            WHERE e."{pk}" = s.id::varchar AND {mapping[column]} = NEW.id::varchar
+            WHERE {match} AND {mapping[column]} = NEW.id::varchar
               AND e."{column}" IS NULL;
         ''')
     # FOUND refers to the filtered INSERT ... ON CONFLICT directly above.
@@ -236,10 +383,10 @@ def _install_projection(cr, table, fields):
     join = ''
     if account:
         # Used by backfill, user writes and partner edits. Archived business
-        # accounts still belong here and are displayed as tam_khoa.
+        # accounts still belong here and are displayed as Tạm khóa.
         join = """
             JOIN public.res_partner contact ON contact.id = s.partner_id
-                AND s.datn_role IN ('bcn', 'giang_vien', 'sinh_vien')
+                AND s.datn_role IN ('bcn', 'ldk', 'tbm', 'giang_vien', 'sinh_vien', 'doanh_nghiep')
                 AND NOT EXISTS (
                     SELECT 1 FROM public.ir_model_data x
                     WHERE x.module = 'base' AND x.model = 'res.users' AND x.res_id = s.id
@@ -250,10 +397,25 @@ def _install_projection(cr, table, fields):
         column = ACTIVITY_USERS[table]
         join = f'LEFT JOIN erd."NGUOIDUNG" actor ON actor."idNguoiDung" = {fields[column]}'
         fields = {**fields, column: 'actor."idNguoiDung"'}
-    pk, *columns = [f'"{key}"' for key in fields]
-    updates = ', '.join(f'{key} = EXCLUDED.{key}' for key in columns)
+    keys = PRIMARY_KEYS[table]
+    pk = ', '.join(f'"{k}"' for k in keys)
+    columns = ', '.join(f'"{k}"' for k in fields)
+    updates = ', '.join(f'"{k}" = EXCLUDED."{k}"' for k in fields if k not in keys)
+    # OLD is the source row before a change. Propagate a changed key first
+    # so ON UPDATE CASCADE also reaches children untouched by the ORM.
+    old = [fields[k].replace('s.', 'OLD.') for k in keys]
+    new = [fields[k].replace('s.', 'NEW.') for k in keys]
+    match = ' AND '.join(f'"{k}" = {expr}' for k, expr in zip(keys, old))
+    rekey = ''
+    if old != ['OLD.id::varchar']:
+        assignments = ', '.join(f'"{k}" = {expr}' for k, expr in zip(keys, new))
+        rekey = f"""
+            IF TG_OP = 'UPDATE' AND ROW({', '.join(old)}) IS DISTINCT FROM ROW({', '.join(new)}) THEN
+                UPDATE erd."{table}" SET {assignments} WHERE {match};
+            END IF;
+        """
     insert = f"""
-        INSERT INTO erd."{table}" ({pk}, {', '.join(columns)})
+        INSERT INTO erd."{table}" ({columns})
         SELECT {', '.join(fields.values())} FROM public.{source} s {join}
     """
     conflict = f'ON CONFLICT ({pk}) DO UPDATE SET {updates}'
@@ -262,20 +424,21 @@ def _install_projection(cr, table, fields):
     if account:
         events += ' OF partner_id, active, datn_role, login'
     cr.execute(f"""
-        CREATE OR REPLACE FUNCTION erd.sync{source}() RETURNS trigger
+        CREATE OR REPLACE FUNCTION erd.sync{table.lower()}() RETURNS trigger
         LANGUAGE plpgsql SET search_path = pg_catalog AS $body$
         BEGIN
             IF TG_OP = 'DELETE' THEN
-                DELETE FROM erd."{table}" WHERE {pk} = OLD.id::varchar;
+                DELETE FROM erd."{table}" WHERE {match};
                 RETURN OLD;
             END IF;
+            {rekey}
             {insert} WHERE s.id = NEW.id {conflict};
             {_user_membership_sql() if account else ''}
             RETURN NEW;
         END
         $body$;
         CREATE OR REPLACE TRIGGER datnerd AFTER {events} ON public.{source}
-            FOR EACH ROW EXECUTE FUNCTION erd.sync{source}();
+            FOR EACH ROW EXECUTE FUNCTION erd.sync{table.lower()}();
     """)
     if account:
         cr.execute(f"""
@@ -296,7 +459,7 @@ def install_erd(env):
     env.flush_all()
     cr = env.cr
     # CREATE SCHEMA intentionally fails on a collision. Never replace existing data.
-    for filename in ('erd.sql', 'odoo.sql'):
+    for filename in ('erd.sql', 'odoo.sql', 'review.sql'):
         cr.execute(Path(__file__).with_name('sql').joinpath(filename).read_text(encoding='utf-8'))
     for table, fields in PROJECTIONS.items():
         _install_projection(cr, table, fields)

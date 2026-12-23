@@ -6,6 +6,11 @@ from random import SystemRandom
 import unicodedata
 
 
+PROGRAMS = {'5505141': ('Cử nhân', 10), '5505323': ('Kỹ sư', 12)}
+COURSES = {code: f'{degree} · {credits} tín chỉ' for code, (degree, credits) in PROGRAMS.items()}
+COURSE_OPTIONS = [{'code': code, 'label': label} for code, label in COURSES.items()]
+
+
 def normalize_topic_title(title):
     return ' '.join(unicodedata.normalize('NFC', str(title or '')).split()).casefold()
 
@@ -15,9 +20,9 @@ class DotDoAn(models.Model):
     _table = 'dotdoan'
     _description = 'Đợt làm đồ án tốt nghiệp'
     _rec_name = 'ten_dot'
+    _rec_names_search = ['ten_dot', 'ma_dot']
 
     _datn_auto_code_field = 'ma_dot'
-    _datn_code_sequence_xmlid = 'quanly_datn.seq_dotdoan'
     _datn_fixed_code_fields = ('ma_dot',)
 
     guide_ids = fields.One2many('quanly.giangviendotdoan', 'dot_do_an_id', string='Giảng viên hướng dẫn')
@@ -73,17 +78,20 @@ class DotDoAn(models.Model):
             else:
                 missing.append(row.sinh_vien_id.ma_sv)
         if missing:
-            admins = self.env.ref('quanly_datn.group_datn_ban_chu_nhiem').users
+            admins = self.env.ref('quanly_datn.group_datn_truong_bo_mon').users
             self.env['quanly.thongbao']._notify_users(admins, self.ten_dot + ' · Thiếu đề tài hoặc hạn mức',
                                                      ', '.join(missing))
         self.allocation_checked = True
 
     def action_grades(self):
         self.ensure_one()
-        self.check_access('write')
+        self.check_access('read')
+        if not any(self.env.user.has_group('quanly_datn.group_datn_' + g) for g in ('ban_chu_nhiem', 'truong_bo_mon', 'lanh_dao_khoa')):
+            raise AccessError(_('Không có quyền xuất bảng điểm.'))
         return {'type':'ir.actions.act_url','url':'/datn/grades/%s'%self.id,'target':'download'}
 
     def action_allocate(self):
+        self._check_roster_management()
         self.check_access('write')
         self.sudo()._allocate()
         return {'type': 'ir.actions.client', 'tag': 'reload'}
@@ -96,14 +104,14 @@ class DotDoAn(models.Model):
 
     ma_dot = fields.Char(string='Mã đợt', required=True, readonly=True, copy=False, default=lambda self: _('Tự động khi lưu'))
     ten_dot = fields.Char(string='Tên đợt làm đồ án', required=True, readonly=True)
-    nien_khoa = fields.Char(string='Năm học', required=True, help='Ví dụ: 2026 - 2027.')
+    nam_hoc_id = fields.Many2one('quanly.namhoc', string='Năm học', required=True, ondelete='restrict', index=True)
+    nien_khoa = fields.Char(string='Năm học', required=True, readonly=True)
     hoc_ky = fields.Selection([
         ('1', 'Học kỳ 1'),
         ('2', 'Học kỳ 2'),
         ('he', 'Học kỳ Hè')
     ], string='Học kỳ', default='1', required=True)
-    ma_hoc_phan = fields.Char(string='Mã học phần', required=True, copy=False)
-    ten_hoc_phan = fields.Char(string='Tên học phần', default='Đồ án tốt nghiệp')
+    quota_delta = fields.Integer('Chênh lệch ±', default=2, required=True)
     ngay_bat_dau = fields.Date(string='Ngày bắt đầu', required=True, copy=False)
     ngay_bat_dau_bao_ve = fields.Date(string='Ngày bắt đầu bảo vệ')
     ngay_ket_thuc_bao_ve = fields.Date(string='Ngày kết thúc bảo vệ')
@@ -123,6 +131,8 @@ class DotDoAn(models.Model):
     hoi_dong_ids = fields.One2many('quanly.hoidong', 'dot_do_an_id', string='Hội đồng bảo vệ')
 
     _sql_constraints = [
+        ('semester_uniq', 'unique(nam_hoc_id,hoc_ky)', 'Học kỳ này đã có đợt đồ án cho cả hai học phần.'),
+        ('quota_delta_valid', 'CHECK(quota_delta >= 0)', 'Chênh lệch không thể âm.'),
         ('ma_dot_uniq', 'unique(ma_dot)', 'Mã đợt làm đồ án đã tồn tại!')
     ]
 
@@ -141,26 +151,44 @@ class DotDoAn(models.Model):
             raise ValidationError(_('Học kỳ không hợp lệ.'))
         return 'ĐATN %s %s' % (labels[hoc_ky], self._normalize_nam_hoc(nam_hoc))
 
-    @api.onchange('nien_khoa', 'hoc_ky')
+    @api.model
+    def _resolve_year(self, vals):
+        years = self.env['quanly.namhoc']
+        if 'nam_hoc_id' in vals:
+            year = years.browse(vals['nam_hoc_id']).exists()
+        else:
+            # Compatibility with importers that send the old year label.
+            label = self._normalize_nam_hoc(vals.get('nien_khoa'))
+            year = years.search([('ten_nam_hoc', '=', label)], limit=1)
+        if len(year) != 1:
+            raise ValidationError(_('Hãy chọn năm học đã được Admin tạo trong danh mục Năm học.'))
+        year.check_access('read')
+        vals.update(nam_hoc_id=year.id, nien_khoa=year.ten_nam_hoc)
+        return year.ten_nam_hoc
+
+    @api.model
+    def _next_datn_code(self, vals):
+        start, end = vals['nien_khoa'].split(' - ')
+        term = 'H' if vals['hoc_ky'] == 'he' else vals['hoc_ky']
+        return f"{start[-2:]}{end[-2:]}-{term}"
+
+    @api.onchange('nam_hoc_id', 'hoc_ky')
     def _onchange_ten_dot(self):
         for batch in self:
-            if batch.nien_khoa and batch.hoc_ky:
-                batch.nien_khoa = batch._normalize_nam_hoc(batch.nien_khoa)
-                batch.ten_dot = batch._make_ten_dot(batch.nien_khoa, batch.hoc_ky)
-            else:
-                batch.ten_dot = False
+            year = batch.nam_hoc_id.ten_nam_hoc
+            batch.ten_dot = batch._make_ten_dot(year, batch.hoc_ky) if year and batch.hoc_ky else False
 
     @api.model_create_multi
     def create(self, vals_list):
+        self.check_access('create')
         values = []
         for vals in vals_list:
             vals = dict(vals)
-            year = vals.get('nien_khoa') or self.env.context.get('default_nien_khoa')
+            year = self._resolve_year(vals)
             semester = vals.get('hoc_ky') or self.env.context.get('default_hoc_ky', '1')
-            vals.update(nien_khoa=self._normalize_nam_hoc(year), hoc_ky=semester,
-                        ten_dot=self._make_ten_dot(year, semester))
-            if vals.get('trang_thai', 'chuan_bi') != 'chuan_bi' or not (vals.get('ma_hoc_phan') or '').strip():
-                raise ValidationError(_('Đợt mới phải có mã học phần và ở bước chuẩn bị.'))
+            vals.update(hoc_ky=semester, ten_dot=self._make_ten_dot(year, semester))
+            if vals.get('trang_thai', 'chuan_bi') != 'chuan_bi':
+                raise ValidationError(_('Đợt mới phải ở bước chuẩn bị.'))
             values.append(vals)
         return super().create(values)
 
@@ -173,8 +201,8 @@ class DotDoAn(models.Model):
                 raise ValidationError(_('Ngày kết thúc bảo vệ phải sau ngày bắt đầu bảo vệ.'))
 
     def action_mo_dang_ky(self):
-        if not self.env.user.has_group('quanly_datn.group_datn_ban_chu_nhiem'):
-            raise AccessError(_('Chỉ Ban chủ nhiệm khoa được mở chọn đề tài.'))
+        if not self.env.user.has_group('quanly_datn.group_datn_truong_bo_mon'):
+            raise AccessError(_('Chỉ Trưởng bộ môn được mở chọn đề tài.'))
         if any(rec.trang_thai != 'chuan_bi' for rec in self):
             raise UserError(_('Chỉ có thể mở chọn đề tài khi đợt đang chuẩn bị.'))
         self.write({'trang_thai': 'dang_dang_ky'})
@@ -184,45 +212,49 @@ class DotDoAn(models.Model):
                 batch.ten_dot + ' · Mở chọn đề tài', _('Đăng ký hoặc tự đề xuất trước %s (giờ Việt Nam).',deadline.strftime('%d/%m/%Y %H:%M')))
 
     def action_them_sinh_vien(self):
-        self.ensure_one()
-        self.check_access('read')
-        if not self.env.user.has_group('quanly_datn.group_datn_ban_chu_nhiem'):
-            raise AccessError(_('Chỉ Ban Chủ nhiệm Khoa được thêm sinh viên từ danh sách học phần.'))
-        if self.trang_thai not in ('chuan_bi', 'dang_dang_ky'):
-            raise UserError(_('Chỉ thêm sinh viên trước khi đợt bắt đầu thực hiện.'))
+        self._check_roster_management()
         return {
             'type': 'ir.actions.client', 'tag': 'quanly_datn.pick_records',
-            'name': _('Thêm sinh viên từ danh sách học phần'),
+            'name': _('Thêm sinh viên có sẵn'),
             'params': {'parent_model': self._name, 'parent_id': self.id,
                        'res_model': 'quanly.sinhvien', 'method': 'add_students',
-                       'title': _('Chọn sinh viên đã có hồ sơ'),
+                       'title': self.ten_dot,
+                       'courses': COURSE_OPTIONS,
                        'domain': self._available_student_domain()},
         }
 
     def action_import_sinh_vien(self):
         self.ensure_one()
         self.check_access('write')
-        if not self.env.user.has_group('quanly_datn.group_datn_ban_chu_nhiem'):
-            raise AccessError(_('Chỉ Ban Chủ nhiệm Khoa được import danh sách sinh viên.'))
+        if not self.env.user.has_group('quanly_datn.group_datn_truong_bo_mon'):
+            raise AccessError(_('Chỉ Trưởng bộ môn được import danh sách sinh viên.'))
         if self.trang_thai not in ('chuan_bi', 'dang_dang_ky'):
             raise UserError(_('Chỉ import sinh viên trước khi đợt bắt đầu thực hiện.'))
         return {'type': 'ir.actions.client', 'tag': 'quanly_datn.import_students',
-                'name': _('Import sinh viên từ Excel'),
-                'params': {'batchId': self.id, 'batchName': self.ten_dot,
+                'name': _('Nhập sinh viên từ Excel'),
+                'params': {'batchId': self.id, 'batchName': self.ten_dot, 'courses': COURSE_OPTIONS,
                            'initialPassword': self.env['ir.config_parameter'].sudo().get_param(
                                'quanly_datn.student_initial_password') or ''}}
 
     def write(self, vals):
+        if not self.env.su:
+            if vals.get('trang_thai') == 'ket_thuc':
+                if set(vals) != {'trang_thai'} or not self.env.user.has_group('quanly_datn.group_datn_lanh_dao_khoa'):
+                    raise AccessError(_('Chỉ Lãnh đạo khoa được kết thúc đợt.'))
+            elif not self.env.user.has_group('quanly_datn.group_datn_truong_bo_mon'):
+                raise AccessError(_('Chỉ Trưởng bộ môn được chỉnh sửa đợt.'))
         vals = dict(vals)
-        if 'ma_hoc_phan' in vals and not (vals['ma_hoc_phan'] or '').strip():
-            raise ValidationError(_('Mã học phần không được để trống.'))
+        if 'quota_delta' in vals and any(b.trang_thai not in ('chuan_bi', 'dang_dang_ky') for b in self):
+            raise UserError(_('Chỉ chỉnh chênh lệch trước giai đoạn thực hiện.'))
         if 'han_dang_ky' in vals:
             if any(r.trang_thai not in ('chuan_bi','dang_dang_ky') or
                    (r.trang_thai == 'dang_dang_ky' and not vals['han_dang_ky']) for r in self):
                 raise UserError(_('Không thể bỏ hạn khi đã mở chọn hoặc sửa sau khi bắt đầu thực hiện.'))
             vals['allocation_checked'] = False
-        if 'nien_khoa' in vals:
-            vals['nien_khoa'] = self._normalize_nam_hoc(vals['nien_khoa'])
+        if 'nam_hoc_id' in vals or 'nien_khoa' in vals:
+            self._resolve_year(vals)
+        if any(vals.get('nam_hoc_id', b.nam_hoc_id.id) != b.nam_hoc_id.id or vals.get('hoc_ky', b.hoc_ky) != b.hoc_ky for b in self):
+            raise UserError(_('Năm học và học kỳ xác định mã đợt, không thể thay đổi sau khi tạo.'))
         academic_change = bool(set(vals) & {'nien_khoa', 'hoc_ky'})
         if 'ten_dot' in vals and not academic_change and any(rec.ten_dot != vals['ten_dot'] for rec in self):
             raise ValidationError(_('Tên đợt được tạo tự động từ năm học và học kỳ.'))
@@ -241,6 +273,10 @@ class DotDoAn(models.Model):
                     not rec.guide_ids or not rec.han_dang_ky or rec.han_dang_ky <= fields.Datetime.now()
                 ):
                     raise UserError(_('Thêm GVHD và đặt hạn chọn đề tài trong tương lai trước khi mở.'))
+                if vals['trang_thai'] == 'dang_dang_ky':
+                    rec._serialize_choices()
+                    if rec.shortage:
+                        raise UserError(_('Còn thiếu %s đề tài có GVHD còn suất. Hãy bổ sung trước khi mở.', rec.shortage))
                 if vals['trang_thai'] == 'dang_thuc_hien' and rec._accepting():
                     raise UserError(_('Chờ hết hạn để sinh viên có thể đổi đề tài.'))
                 if vals['trang_thai'] == 'dang_thuc_hien' and rec.dang_ky_ids.filtered(
@@ -285,8 +321,8 @@ class DotDoAn(models.Model):
         return super().unlink()
 
     def _chuyen_giai_doan(self, source, target):
-        if not self.env.user.has_group('quanly_datn.group_datn_ban_chu_nhiem'):
-            raise AccessError(_('Chỉ Ban chủ nhiệm khoa được chuyển giai đoạn.'))
+        if target != 'ket_thuc' and not self.env.user.has_group('quanly_datn.group_datn_truong_bo_mon'):
+            raise AccessError(_('Chỉ Trưởng bộ môn được chuyển giai đoạn.'))
         if any(rec.trang_thai != source for rec in self):
             raise UserError(_('Giai đoạn hiện tại không phù hợp với thao tác này.'))
         self.write({'trang_thai': target})
@@ -314,7 +350,10 @@ class GuideSlot(models.Model):
 
     dot_do_an_id = fields.Many2one('quanly.dotdoan', required=True, ondelete='cascade', string='Đợt')
     giang_vien_id = fields.Many2one('quanly.giangvien', required=True, ondelete='restrict', string='Giảng viên')
-    han_muc = fields.Integer('Hạn mức', default=5, required=True)
+    quota_min = fields.Integer('Tối thiểu', default=0, required=True)
+    proposed = fields.Integer('Đã đề xuất', compute='_compute_load')
+    held = fields.Integer('Giữ chỗ', compute='_compute_load')
+    han_muc = fields.Integer('Tối đa', default=5, required=True)
     da_nhan = fields.Integer('Đã nhận', compute='_compute_load')
     con_lai = fields.Integer('Còn lại', compute='_compute_load')
     _sql_constraints = [('unique_slot','unique(dot_do_an_id,giang_vien_id)','Giảng viên đã có trong đợt.')]
@@ -323,20 +362,31 @@ class GuideSlot(models.Model):
     def _onchange_guide(self):
         self.han_muc = self.giang_vien_id.han_muc_huong_dan or 5
 
-    @api.depends('han_muc','giang_vien_id','dot_do_an_id.dang_ky_ids.gvhd_id')
+    @api.depends('han_muc', 'giang_vien_id', 'dot_do_an_id.dang_ky_ids.gvhd_id',
+                 'dot_do_an_id.ngan_hang_de_tai_ids.trang_thai', 'dot_do_an_id.ngan_hang_de_tai_ids.wish_id',
+                 'dot_do_an_id.ngan_hang_de_tai_ids.giang_vien_de_xuat_id')
     def _compute_load(self):
-        for slot in self:
-            slot.da_nhan = len(slot.sudo().dot_do_an_id.dang_ky_ids.filtered(lambda r: r.gvhd_id == slot.giang_vien_id))
-            slot.con_lai = slot.han_muc - slot.da_nhan
+        for batch, slots in self.sudo().grouped('dot_do_an_id').items():
+            bank = batch.ngan_hang_de_tai_ids
+            holds = bank.filtered(lambda p: p.trang_thai in ('cho_duyet', 'du_thao') and p.sinh_vien_de_xuat_id)
+            active = bank.filtered(lambda p: p.trang_thai in ('da_duyet', 'da_chon'))
+            for slot in slots:
+                gv = slot.giang_vien_id
+                slot.proposed = len(active.filtered(lambda p: p.giang_vien_de_xuat_id == gv))
+                slot.held = len(holds.filtered(lambda p: p.wish_id == gv))
+                slot.da_nhan = len(batch.dang_ky_ids.filtered(lambda r: r.gvhd_id == gv))
+                slot.con_lai = slot.han_muc - slot.da_nhan - slot.held
 
-    @api.constrains('han_muc','giang_vien_id','dot_do_an_id')
+    @api.constrains('quota_min', 'han_muc', 'giang_vien_id', 'dot_do_an_id')
     def _validate_quota(self):
         for slot in self:
             slot.dot_do_an_id._serialize_choices()
             if slot.dot_do_an_id.trang_thai not in ('chuan_bi','dang_dang_ky') or not slot.giang_vien_id.user_id.active:
                 raise UserError(_('Chỉ phân công GVHD đang hoạt động trước khi bắt đầu thực hiện.'))
+            if slot.quota_min < 0 or slot.quota_min > slot.han_muc or slot.proposed > slot.han_muc:
+                raise ValidationError(_('Kiểm tra tối thiểu, tối đa và số đề tài đã đề xuất của %s.', slot.giang_vien_id.ho_ten))
             if slot.han_muc <= 0 or slot.con_lai < 0:
-                raise ValidationError(_('Hạn mức phải dương và không thấp hơn số sinh viên đã nhận.'))
+                raise ValidationError(_('Hạn mức phải dương và đủ cho số sinh viên đã nhận và đang giữ chỗ.'))
 
     @api.model_create_multi
     def create(self, vals_list):
@@ -347,7 +397,7 @@ class GuideSlot(models.Model):
         return slots
 
     def write(self, vals):
-        if set(vals) - {'han_muc'}:
+        if set(vals) - {'han_muc', 'quota_min'}:
             raise UserError(_('Chỉ được sửa hạn mức.'))
         return super().write(vals)
 
@@ -355,7 +405,7 @@ class GuideSlot(models.Model):
         for slot in self:
             batch = slot.dot_do_an_id
             batch._serialize_choices()
-            if batch.trang_thai not in ('chuan_bi','dang_dang_ky') or slot.da_nhan or slot.giang_vien_id in batch.ngan_hang_de_tai_ids.giang_vien_de_xuat_id:
+            if batch.trang_thai not in ('chuan_bi','dang_dang_ky') or slot.da_nhan or slot.held or slot.giang_vien_id in batch.ngan_hang_de_tai_ids.giang_vien_de_xuat_id:
                 raise UserError(_('Không thể xóa phân công đã có đề xuất, sinh viên hoặc đợt đã bắt đầu.'))
         return super().unlink()
 
@@ -365,6 +415,8 @@ class DangKy(models.Model):
     _name = 'quanly.dangky'
     _table = 'dangky'
     _description = 'Sinh viên trong danh sách học phần đồ án'
+    ma_hoc_phan = fields.Selection([(code, f'{code} · {label}') for code, label in COURSES.items()],
+                                  string='Học phần', required=True, index=True)
     _rec_name = 'display_name'
 
     sinh_vien_id = fields.Many2one('quanly.sinhvien', string='Sinh viên', required=True, ondelete='cascade')
@@ -397,13 +449,64 @@ class DangKy(models.Model):
         ('sinhvien_dot_uniq', 'unique(sinh_vien_id, dot_do_an_id)', 'Sinh viên đã có trong danh sách của đợt này.')
     ]
 
-    def _is_bcn(self):
-        return self.env.user.has_group('quanly_datn.group_datn_ban_chu_nhiem')
+    def _is_department_head(self):
+        return self.env.user.has_group('quanly_datn.group_datn_truong_bo_mon')
 
     @api.depends('de_tai_ids')
     def _compute_da_giao_de_tai(self):
         for row in self:
             row.da_giao_de_tai = bool(row.sudo().de_tai_ids)
+
+    def _can_request(self, slot):
+        major = self.sudo().sinh_vien_id.chuyen_nganh_id
+        return (slot.giang_vien_id.user_id.active and slot.con_lai > 0 and
+                (not major or slot.giang_vien_id.chuyen_nganh_id == major))
+
+    def _check_selection(self):
+        self.ensure_one()
+        self.check_access('read')
+        if (not self.env['quanly.nganhangdetai']._is_student_actor()
+                or self.sinh_vien_id.user_id != self.env.user):
+            raise AccessError(_('Chỉ sinh viên được đăng ký trên hồ sơ của mình.'))
+        if (not self.dot_do_an_id._accepting() or self.trang_thai != 'da_duyet'
+                or self.trang_thai_giao_de_tai == 'cho_duyet_de_xuat'):
+            raise UserError(_('Chưa mở chọn, đã hết hạn hoặc bạn đang chờ duyệt đề xuất.'))
+
+    def action_open_topic_bank(self):
+        self._check_selection()
+        batch = self.sudo().dot_do_an_id
+        options = []
+        for slot in batch.guide_ids.sorted(lambda s: s.giang_vien_id.ho_ten):
+            teacher = slot.giang_vien_id
+            major = self.sudo().sinh_vien_id.chuyen_nganh_id
+            if not teacher.user_id.active or (major and teacher.chuyen_nganh_id != major):
+                continue
+            topics = batch.ngan_hang_de_tai_ids.filtered(
+                lambda p: p.giang_vien_de_xuat_id == teacher and self._available(p))
+            options.append({
+                'id': teacher.id, 'name': teacher.ho_ten, 'left': slot.con_lai,
+                'canPropose': not self.da_giao_de_tai and self._can_request(slot),
+                'topics': [{'id': p.id, 'name': p.ten_de_tai, 'description': p.mo_ta} for p in topics],
+            })
+        return {'type': 'ir.actions.client', 'tag': 'quanly_datn.choose_topic',
+                'params': {'rowId': self.id, 'batch': batch.ten_dot,
+                           'course': self.ma_hoc_phan + ' · ' + COURSES[self.ma_hoc_phan],
+                           'teachers': options, 'replacing': bool(self.da_giao_de_tai)}}
+
+    def register_choice(self, teacher_id, topic_id=False, title='', description=''):
+        self._check_selection()
+        batch = self.dot_do_an_id
+        batch._serialize_choices()
+        bank = self.env['quanly.nganhangdetai']
+        if topic_id:
+            topic = bank.browse(topic_id).exists()
+            if not topic or topic.dot_do_an_id != batch or topic.giang_vien_de_xuat_id.id != teacher_id:
+                raise UserError(_('Đề tài không thuộc GVHD và đợt bạn chọn.'))
+            topic.action_chon_de_tai()
+        else:
+            bank.create({'dot_do_an_id': batch.id, 'wish_id': teacher_id,
+                         'ten_de_tai': title.strip(), 'mo_ta': description.strip()})
+        return True
 
     def _available(self, p):
         row = self.sudo()
@@ -433,9 +536,11 @@ class DangKy(models.Model):
 
     def write(self, vals):
         self.mapped('dot_do_an_id')._check_open()
+        if 'ma_hoc_phan' in vals:
+            raise UserError(_('Học phần đã đăng ký không thể đổi trực tiếp.'))
         if 'gvhd_id' in vals:
             raise AccessError(_('GVHD được xác định khi đăng ký hoặc duyệt đề xuất.'))
-        if not self._is_bcn():
+        if not self._is_department_head():
             raise AccessError(_('Chỉ Khoa được sửa danh sách tham gia.'))
         if 'de_tai_chon_id' in vals:
             raise AccessError(_('Đề tài sinh viên chọn được ghi từ ngân hàng đề tài.'))
@@ -456,8 +561,8 @@ class DangKy(models.Model):
 
     @api.model_create_multi
     def create(self, vals_list):
-        if not self._is_bcn():
-            raise AccessError(_('Chỉ Ban Chủ nhiệm Khoa được đưa sinh viên vào danh sách học phần.'))
+        if not self._is_department_head():
+            raise AccessError(_('Chỉ Trưởng bộ môn được đưa sinh viên vào danh sách học phần.'))
         for vals in vals_list:
             vals.update(gvhd_id=False, de_tai_chon_id=False)
         default_batch_id = self.env.context.get('default_dot_do_an_id')
@@ -498,8 +603,8 @@ class DangKy(models.Model):
 
     def _check_can_withdraw(self):
         self.check_access('unlink')
-        if not self._is_bcn():
-            raise AccessError(_('Chỉ Ban Chủ nhiệm Khoa được hủy tham gia đồ án.'))
+        if not self._is_department_head():
+            raise AccessError(_('Chỉ Trưởng bộ môn được hủy tham gia đồ án.'))
         batches = self.mapped('dot_do_an_id')
         if batches:
             self.env.cr.execute(
@@ -522,7 +627,8 @@ class DangKy(models.Model):
         with self.env.cr.savepoint():
             self._check_can_withdraw()
             proposals = self._withdrawal_proposals()
-            recipients = self.env['quanly.nguoinhanthongbao']
+            # Scope cleanup to the checked enrollment, without granting global inbox access.
+            recipients = self.env['quanly.nguoinhanthongbao'].sudo()
             for row in self:
                 if row.sinh_vien_id.user_id:
                     recipients |= recipients.search([
@@ -530,7 +636,7 @@ class DangKy(models.Model):
                         ('thong_bao_id.dot_do_an_id', '=', row.dot_do_an_id.id),
                     ])
             # Remove children through the ORM before deleting the enrollment (FK restrict).
-            self.mapped('de_tai_ids')._unlink_for_withdrawal()
+            self.mapped('de_tai_ids').sudo()._unlink_for_withdrawal()
             super().write({'de_tai_chon_id': False})
             result = super().unlink()
             proposals.unlink()
@@ -554,7 +660,7 @@ class DangKy(models.Model):
 
     def _assign(self, proposal, guide):
         self.ensure_one()
-        row = self.with_user(self.env.ref('base.user_admin')).with_context({})
+        row = self.sudo().with_context({})
         batch = row.dot_do_an_id
         slot = batch._slot(guide)
         if (not slot or (slot.con_lai <= 0 and row.gvhd_id != guide) or row.trang_thai != 'da_duyet'
@@ -577,30 +683,6 @@ class DangKy(models.Model):
             batch.ten_dot + ' · Đã giao đề tài', '%s · %s · GVHD %s' % (row.sinh_vien_id.ho_ten, topic.ten_de_tai, guide.ho_ten))
         return topic
 
-    def action_open_topic_bank(self):
-        self.ensure_one()
-        self.check_access('read')
-        action = self.env['ir.actions.actions']._for_xml_id('quanly_datn.action_nganhangdetai')
-        action.update({
-            'domain': [('dot_do_an_id', '=', self.dot_do_an_id.id), ('loai_de_tai','=','gv_de_xuat'), ('trang_thai','=','da_duyet')],
-            'context': {'default_dot_do_an_id': self.dot_do_an_id.id},
-        })
-        return action
-
-    def action_tu_de_xuat(self):
-        self.ensure_one()
-        self.check_access('read')
-        bank = self.env['quanly.nganhangdetai']
-        if not bank._is_student_actor() or self.sinh_vien_id.user_id != self.env.user:
-            raise AccessError(_('Chỉ sinh viên được gửi đề xuất cho hồ sơ của mình.'))
-        if self.trang_thai != 'da_duyet' or not self.dot_do_an_id._accepting() or self.da_giao_de_tai:
-            raise UserError(_('Chỉ đề xuất trong đợt đang mở chọn khi bạn chưa được giao đề tài.'))
-        return {
-            'type': 'ir.actions.act_window', 'name': _('Tự đề xuất đề tài'),
-            'res_model': bank._name, 'views': [(False, 'form')], 'target': 'current',
-            'context': {'default_dot_do_an_id': self.dot_do_an_id.id},
-        }
-
     def action_open_report_periods(self):
         self.ensure_one()
         self.check_access('read')
@@ -622,15 +704,15 @@ class DangKy(models.Model):
             rec.display_name = f"{rec.sinh_vien_id.ho_ten or ''} - {rec.dot_do_an_id.ten_dot or ''}"
 
     def action_duyet(self):
-        if not self._is_bcn():
-            raise AccessError(_('Chỉ Ban chủ nhiệm khoa được duyệt đăng ký.'))
+        if not self._is_department_head():
+            raise AccessError(_('Chỉ Trưởng bộ môn được duyệt đăng ký.'))
         if any(rec.trang_thai != 'cho_duyet' for rec in self):
             raise UserError(_('Chỉ có thể duyệt đăng ký đang chờ duyệt.'))
         self.write({'trang_thai': 'da_duyet'})
 
     def action_tu_choi(self):
-        if not self._is_bcn():
-            raise AccessError(_('Chỉ Ban chủ nhiệm khoa được từ chối đăng ký.'))
+        if not self._is_department_head():
+            raise AccessError(_('Chỉ Trưởng bộ môn được từ chối đăng ký.'))
         if any(rec.trang_thai != 'cho_duyet' for rec in self):
             raise UserError(_('Chỉ có thể từ chối đăng ký đang chờ duyệt.'))
         self.write({'trang_thai': 'tu_choi'})
@@ -656,10 +738,39 @@ class NganHangDeTai(models.Model):
         values = super().default_get(field_names)
         kind, profile = self._proposal_author()
         if profile:
-            defaults = {'loai_de_tai': kind, 'chuyen_nganh_id': profile.chuyen_nganh_id.id}
+            defaults = {'loai_de_tai': kind, 'chuyen_nganh_id': profile.chuyen_nganh_id.id,
+                        'trang_thai': 'da_duyet' if kind == 'gv_de_xuat' else 'cho_duyet'}
             defaults['sinh_vien_de_xuat_id' if kind == 'sv_de_xuat' else 'giang_vien_de_xuat_id'] = profile.id
             values.update({key: value for key, value in defaults.items() if key in field_names})
         return values
+
+    @api.model
+    def suggest_titles(self, query, batch_id=False, current_id=False):
+        """Only the signed-in lecturer's own earlier proposals, never the bank at large."""
+        if not isinstance(query, str) or len(query.strip()) < 2:
+            return []
+        kind, profile = self._proposal_author()
+        if kind != 'gv_de_xuat' or not profile:
+            return []
+        term = normalize_topic_title(query[:200])
+        # Treat SQL wildcard characters as literal characters.
+        pattern = term.replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_')
+        domain = [('giang_vien_de_xuat_id', '=', profile.id), ('loai_de_tai', '=', kind),
+                  ('ten_de_tai', 'ilike', pattern)]
+        if batch_id:
+            domain.append(('dot_do_an_id', '!=', int(batch_id)))
+        if current_id:
+            domain.append(('id', '!=', int(current_id)))
+        seen, results = set(), []
+        for item in self.search_fetch(domain, ['ten_de_tai'], order='id desc', limit=80):
+            title = item.ten_de_tai.strip()
+            key = normalize_topic_title(title)
+            if key not in seen and term in key:
+                seen.add(key)
+                results.append(title)
+                if len(results) == 8:
+                    break
+        return results
 
     def _student_roster(self):
         self.ensure_one()
@@ -686,7 +797,7 @@ class NganHangDeTai(models.Model):
         return bool(roster and self.dot_do_an_id._accepting() and
                     roster.trang_thai_giao_de_tai != 'cho_duyet_de_xuat' and roster._available(self))
     def _is_student_actor(self):
-        return not self._is_bcn() and self.env.user.has_group('quanly_datn.group_datn_sinh_vien')
+        return not self._is_department_head() and self.env.user.has_group('quanly_datn.group_datn_sinh_vien')
 
     @api.depends_context('uid')
     @api.depends('trang_thai', 'dot_do_an_id.trang_thai', 'giang_vien_de_xuat_id.user_id', 'sinh_vien_de_xuat_id.user_id')
@@ -694,7 +805,8 @@ class NganHangDeTai(models.Model):
         for proposal in self:
             authors = proposal.giang_vien_de_xuat_id.user_id | proposal.sinh_vien_de_xuat_id.user_id
             proposal.sua_duoc = bool(
-                proposal.trang_thai in ('du_thao', 'cho_duyet')
+                (proposal.trang_thai in ('du_thao', 'cho_duyet') or
+                 (proposal.loai_de_tai == 'gv_de_xuat' and proposal.trang_thai == 'da_duyet'))
                 and proposal.dot_do_an_id.trang_thai in ('chuan_bi', 'dang_dang_ky')
                 and self.env.user in authors
             )
@@ -718,7 +830,35 @@ class NganHangDeTai(models.Model):
     guide_id = fields.Many2one('quanly.giangvien', string='GVHD cho đề xuất sinh viên', copy=False)
     wish_id = fields.Many2one('quanly.giangvien', string='GVHD mong muốn', copy=False)
     teacher_ids = fields.Many2many('quanly.giangvien', compute='_teachers')
-    feedback = fields.Text('Phản hồi của Admin', copy=False)
+    eligible_guide_ids = fields.Many2many(
+        'quanly.giangvien', compute='_compute_eligible_guides',
+        groups='quanly_datn.group_datn_truong_bo_mon',
+    )
+    gvhd_hien_thi_id = fields.Many2one('quanly.giangvien', string='GVHD', compute='_compute_display_guide')
+    feedback = fields.Text('Phản hồi của Trưởng bộ môn', copy=False)
+
+    @api.depends('giang_vien_de_xuat_id', 'guide_id', 'trang_thai')
+    def _compute_display_guide(self):
+        for proposal in self:
+            proposal.gvhd_hien_thi_id = (proposal.giang_vien_de_xuat_id
+                                         or (proposal.guide_id if proposal.trang_thai == 'da_chon' else False))
+
+    @api.depends('wish_id', 'sinh_vien_de_xuat_id.chuyen_nganh_id', 'dot_do_an_id.guide_ids.con_lai',
+                 'dot_do_an_id.guide_ids.giang_vien_id.user_id.active',
+                 'dot_do_an_id.guide_ids.giang_vien_id.chuyen_nganh_id')
+    def _compute_eligible_guides(self):
+        for proposal in self:
+            student = proposal.sinh_vien_de_xuat_id
+            if not student:
+                proposal.eligible_guide_ids = False
+                continue
+            major = student.chuyen_nganh_id
+            slots = proposal.dot_do_an_id.guide_ids.filtered(
+                lambda slot: (slot.con_lai > 0 or slot.giang_vien_id == proposal.wish_id)
+                and slot.giang_vien_id.user_id.active
+                and (not major or slot.giang_vien_id.chuyen_nganh_id == major)
+            )
+            proposal.eligible_guide_ids = slots.giang_vien_id
 
     @api.depends('dot_do_an_id.guide_ids')
     def _teachers(self):
@@ -738,35 +878,56 @@ class NganHangDeTai(models.Model):
             batch._serialize_choices()
             student = kind == 'sv_de_xuat'
             if student:
-                row = batch.dang_ky_ids.filtered(lambda r: r.sinh_vien_id == profile and r.trang_thai == 'da_duyet')
+                row = self.env['quanly.dangky'].search([('dot_do_an_id', '=', batch.id),
+                    ('sinh_vien_id', '=', profile.id), ('trang_thai', '=', 'da_duyet')], limit=1)
                 if not row or not batch._accepting() or row.de_tai_ids or row.trang_thai_giao_de_tai == 'cho_duyet_de_xuat':
                     raise UserError(_('Chỉ gửi một đề xuất khi còn hạn và chưa có đề tài.'))
             elif batch.trang_thai not in ('chuan_bi','dang_dang_ky') or not batch._slot(profile):
                 raise UserError(_('Bạn chưa được phân công hướng dẫn trong đợt đang mở.'))
-            if student and vals.get('wish_id') and vals['wish_id'] not in batch.guide_ids.giang_vien_id.ids:
-                raise UserError(_('GVHD mong muốn phải thuộc danh sách của đợt.'))
+            if student:
+                slot = batch.sudo().guide_ids.filtered(lambda g: g.giang_vien_id.id == vals.get('wish_id'))
+                if not slot or not row._can_request(slot):
+                    raise UserError(_('Chọn GVHD trong đợt, phù hợp chuyên ngành và còn suất hướng dẫn.'))
+            else:
+                slot = batch._slot(profile)
+                if slot.proposed >= slot.han_muc:
+                    raise UserError(_('Đã đạt mức tối đa %s đề tài trong đợt.', slot.han_muc))
             if not (vals.get('mo_ta') or '').strip():
                 raise UserError(_('Hãy mô tả đề tài.'))
             proposal = super(NganHangDeTai, self.with_context({})).create({
                 'ten_de_tai': vals.get('ten_de_tai'), 'mo_ta': vals['mo_ta'],
                 'dot_do_an_id': batch.id, 'loai_de_tai': kind,
                 'wish_id': vals.get('wish_id') if student else False,
+                'guide_id': vals.get('wish_id') if student else False,
                 'chuyen_nganh_id': profile.chuyen_nganh_id.id or self.env['quanly.chuyennganh']._default_chuyen_nganh_id(),
                 'sinh_vien_de_xuat_id': profile.id if student else False,
-                'giang_vien_de_xuat_id': profile.id if not student else False, 'trang_thai':'cho_duyet'})
+                'giang_vien_de_xuat_id': profile.id if not student else False, 'trang_thai': 'cho_duyet' if student else 'da_duyet'})
             if student:
                 super(DangKy, row.sudo()).write({'de_tai_chon_id':proposal.id})
+                self.env['quanly.thongbao']._notify_users(
+                    self.env.ref('quanly_datn.group_datn_truong_bo_mon').sudo().users,
+                    batch.ten_dot + ' · Đề xuất sinh viên', '%s · %s' % (profile.ho_ten, proposal.ten_de_tai))
             result |= proposal
         return result
 
     def write(self, vals):
         self.check_access('write')
         for p in self:
+            p.dot_do_an_id._serialize_choices()
+            if p.loai_de_tai == 'gv_de_xuat':
+                if (p.trang_thai != 'da_duyet' or p.giai_doan_dot not in ('chuan_bi', 'dang_dang_ky')
+                        or p.giang_vien_de_xuat_id.user_id != self.env.user or set(vals) - {'ten_de_tai', 'mo_ta'}):
+                    raise AccessError(_('Chỉ tác giả được sửa đề tài chưa có sinh viên chọn.'))
+                continue
             if p.trang_thai not in ('cho_duyet','du_thao') or p.giai_doan_dot not in ('chuan_bi','dang_dang_ky'):
                 raise UserError(_('Đề xuất đã khóa.'))
-            if 'wish_id' in vals and vals['wish_id'] and vals['wish_id'] not in p.teacher_ids.ids:
-                raise UserError(_('GVHD mong muốn phải thuộc danh sách của đợt.'))
-            if set(vals) <= {'guide_id','feedback'} and self._is_bcn():
+            if 'wish_id' in vals and vals['wish_id'] != p.wish_id.id:
+                raise UserError(_('Không thể thay đổi GVHD mong muốn khi đang giữ chỗ.'))
+            if set(vals) <= {'guide_id','feedback'} and self._is_department_head():
+                if 'guide_id' in vals and (not p.sinh_vien_de_xuat_id or p.trang_thai != 'cho_duyet'):
+                    raise UserError(_('Chỉ phân công GVHD cho đề xuất sinh viên đang chờ duyệt.'))
+                if vals.get('guide_id') and vals['guide_id'] not in p.eligible_guide_ids.ids:
+                    raise UserError(_('Chọn GVHD đang hoạt động trong đợt, cùng chuyên ngành và còn hạn mức.'))
                 continue
             if (set(vals) - {'ten_de_tai','mo_ta','wish_id'} or self.env.user not in
                     (p.giang_vien_de_xuat_id.user_id | p.sinh_vien_de_xuat_id.user_id)
@@ -778,7 +939,13 @@ class NganHangDeTai(models.Model):
 
     def unlink(self):
         self.mapped('dot_do_an_id')._check_open()
-        if self.env['quanly.detai'].search_count([('ngan_hang_de_tai_id', 'in', self.ids)]):
+        for proposal in self:
+            proposal.dot_do_an_id._serialize_choices()
+            if not self.env.su and not self._is_department_head() and (
+                    proposal.giang_vien_de_xuat_id.user_id != self.env.user or
+                    proposal.trang_thai != 'da_duyet' or proposal.giai_doan_dot not in ('chuan_bi', 'dang_dang_ky')):
+                raise AccessError(_('Chỉ được xóa đề tài còn trống của chính mình.'))
+        if self.env['quanly.detai'].sudo().search_count([('ngan_hang_de_tai_id', 'in', self.ids)]):
             raise UserError(_('Không thể xóa nguồn đề xuất đã được giao đề tài.'))
         if self.env['quanly.dangky'].sudo().search_count([('de_tai_chon_id', 'in', self.ids)]):
             raise UserError(_('Không thể xóa đề tài đang được sinh viên chọn.'))
@@ -791,21 +958,23 @@ class NganHangDeTai(models.Model):
             if rec.trang_thai != target:
                 super(NganHangDeTai, rec).write({'trang_thai': target})
 
-    def _is_bcn(self):
-        return self.env.user.has_group('quanly_datn.group_datn_ban_chu_nhiem')
+    def _is_department_head(self):
+        return self.env.user.has_group('quanly_datn.group_datn_truong_bo_mon')
 
     def _decide(self, state):
         self.ensure_one()
         self.check_access('write')
         batch = self.dot_do_an_id
         batch._serialize_choices()
-        if (not self._is_bcn() or self.trang_thai not in ('cho_duyet','du_thao')
+        if (self.loai_de_tai != 'sv_de_xuat' or not self._is_department_head() or self.trang_thai not in ('cho_duyet','du_thao')
                 or batch.trang_thai not in ('chuan_bi','dang_dang_ky')):
-            raise AccessError(_('Chỉ Admin xử lý đề xuất đang chờ.'))
+            raise AccessError(_('Chỉ Trưởng bộ môn xử lý đề xuất đang chờ.'))
         if state == 'da_duyet' and self.trang_thai != 'cho_duyet':
             raise UserError(_('Chờ tác giả gửi lại đề xuất sau khi sửa.'))
         if state != 'da_duyet' and not (self.feedback or '').strip():
-            raise UserError(_('Hãy nhập lý do trong Phản hồi của Admin.'))
+            raise UserError(_('Hãy nhập lý do trong Phản hồi của Trưởng bộ môn.'))
+        if state == 'da_duyet' and self.guide_id not in self.eligible_guide_ids:
+            raise UserError(_('GVHD không còn phù hợp hoặc đã hết suất. Vui lòng chọn lại.'))
         super().write({'trang_thai':state})
         if self.sinh_vien_de_xuat_id:
             row = self.luot_chon_ids
@@ -867,15 +1036,15 @@ class NganHangDeTai(models.Model):
     de_tai_ids = fields.One2many('quanly.detai', 'ngan_hang_de_tai_id')
     luot_chon_ids = fields.One2many(
         'quanly.dangky', 'de_tai_chon_id', string='Sinh viên đã chọn',
-        groups='quanly_datn.group_datn_ban_chu_nhiem',
+        groups='quanly_datn.group_datn_truong_bo_mon',
     )
     duoc_chon = fields.Boolean(compute='_compute_can_choose')
     da_chon_cua_toi = fields.Boolean(compute='_compute_can_choose')
     sua_duoc = fields.Boolean(compute='_compute_can_edit')
     trang_thai = fields.Selection([
         ('du_thao', 'Cần chỉnh sửa'),
-        ('cho_duyet', 'Chờ Admin duyệt'),
-        ('da_duyet', 'Đã duyệt'),
+        ('cho_duyet', 'Chờ Trưởng bộ môn duyệt'),
+        ('da_duyet', 'Còn trống'),
         ('da_chon', 'Đã có sinh viên nhận'),
         ('tu_choi', 'Không duyệt')
     ], string='Trạng thái', default='cho_duyet')
@@ -893,6 +1062,15 @@ class NganHangDeTai(models.Model):
         for proposal in self:
             proposal.ten_de_tai_key = normalize_topic_title(proposal.ten_de_tai)
 
+    def _title_conflicts(self, official=False):
+        """A lecturer may re-use their own proposal in another batch only."""
+        self.ensure_one()
+        if self.loai_de_tai != 'gv_de_xuat' or not self.giang_vien_de_xuat_id:
+            return []
+        source = 'ngan_hang_de_tai_id.' if official else ''
+        return ['|', ('dot_do_an_id', '=', self.dot_do_an_id.id),
+                (source + 'giang_vien_de_xuat_id', '!=', self.giang_vien_de_xuat_id.id)]
+
     @api.constrains('ten_de_tai', 'dot_do_an_id', 'trang_thai')
     def _check_trung_lap_de_tai(self):
         Topic = self.env['quanly.detai'].sudo()
@@ -906,7 +1084,7 @@ class NganHangDeTai(models.Model):
             dup_topic = Topic.search([
                 ('ten_de_tai_key', '=', key),
                 ('id', 'not in', proposal.de_tai_ids.ids),
-            ], limit=1)
+            ] + proposal._title_conflicts(official=True), limit=1)
             if dup_topic:
                 raise ValidationError(_(
                     'Tên đề tài "%(title)s" bị trùng với đề tài đã có ở đợt "%(batch)s" (%(code)s).',
@@ -914,7 +1092,7 @@ class NganHangDeTai(models.Model):
                     batch=dup_topic.dot_do_an_id.ten_dot,
                     code=dup_topic.ma_de_tai,
                 ))
-            dup_bank = Bank.search([
+            dup_bank = Bank.search(proposal._title_conflicts() + [
                 ('ten_de_tai_key', '=', key),
                 ('id', '!=', proposal.id),
                 ('trang_thai', '!=', 'tu_choi'),
